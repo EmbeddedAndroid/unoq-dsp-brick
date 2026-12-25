@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSP Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/decks.css">
+<script>{ let theme; try { theme = localStorage.theme; } catch {} document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }</script>
+<script type="module" src="js/main.js"></script>
+<body>
+<header>
+  <h1 id="app"></h1>
+  <a id="take" class="word" hidden></a>
+  <span id="clock" role="timer"></span>
+  <button id="rec" class="word">Record</button>
+  <button id="keys" class="word wide">Keys</button>
+  <div id="loudness"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15 9.2q2 2.8 0 5.6"/></svg><div id="loud" class="slide"><i></i></div></div>
+  <button id="mute" class="glyph" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h10v17H7zM10.5 17.5h3"/><path class="on" d="M10.5 11v-3l3 1.5z"/><path class="no" d="M4 20L20 4"/></svg></button>
+  <button id="theme" class="glyph" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path class="full" d="M12 4.5a7.5 7.5 0 0 1 0 15z"/></svg></button>
+</header>
+<main id="box"></main>
+<footer aria-label="Who does the work">
+  <p id="does"></p>
+  <button id="keep" class="word" aria-pressed="false"><i></i><span></span></button>
+  <button id="busy" class="word">Stress Linux</button>
+  <ul id="meters"><li>Linux <b id="linux"></b></li><li>DSP <b id="dsp"></b></li></ul>
+</footer>
+<div id="list" hidden><dl></dl></div>
+<div id="ask" hidden role="dialog" aria-labelledby="asktitle"><div><h2 id="asktitle"></h2><p id="asktext" aria-live="polite"></p><i id="moves" hidden></i><ol id="steps" hidden></ol><button id="yes"></button><button id="always" class="word"></button></div></div>

@@ -1,0 +1,9 @@
+name: DSP Studio Mixer
+description: A DJ mixer with two decks. The DSP plays and mixes your music, and it keeps the beat when Linux is overloaded.
+icon: 🎧
+ports: []
+bricks:
+  - arduino:web_ui
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"

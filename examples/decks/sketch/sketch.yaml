@@ -1,0 +1,14 @@
+profiles:
+  default:
+    platforms:
+      - platform: arduino:zephyr
+    # The libraries that this platform asks for. They come with the App, or App Lab would look for their latest versions at each start:
+    # that fails without an internet connection, and while it is loading its list of libraries
+    libraries:
+      - dir: ../libraries/Arduino_RouterBridge
+      - dir: ../libraries/Arduino_RPClite
+      - dir: ../libraries/MsgPack
+      - dir: ../libraries/DebugLog
+      - dir: ../libraries/ArxTypeTraits
+      - dir: ../libraries/ArxContainer
+default_profile: default

@@ -1,0 +1,163 @@
+[
+ {
+  "id": "4b269a25f02c4b7e",
+  "file": "one-cool-minute.mp3",
+  "name": "One Cool Minute",
+  "by": "Loyalty Freak Music",
+  "credit": "CC0 1.0",
+  "cues": [
+   23968.0,
+   407968.0,
+   null,
+   null
+  ],
+  "samples": 9264000,
+  "seconds": 193.0,
+  "bpm": 120.0,
+  "first": 23968.0,
+  "beat": 24000.0,
+  "full": 407968.0,
+  "sure": 1.0,
+  "key": "Bb minor",
+  "loud": 0.17,
+  "trim": 1.059
+ },
+ {
+  "id": "fdb0815b7527a409",
+  "file": "dance-robot-activate.mp3",
+  "name": "Dance Robot ACTIVATE",
+  "by": "Loyalty Freak Music",
+  "credit": "CC0 1.0",
+  "cues": [
+   160.0,
+   384160.0,
+   null,
+   null
+  ],
+  "samples": 7632000,
+  "seconds": 159.0,
+  "bpm": 120.0,
+  "first": 160.0,
+  "beat": 24000.0,
+  "full": 384160.0,
+  "sure": 1.0,
+  "key": "Bb minor",
+  "loud": 0.2133,
+  "trim": 0.844
+ },
+ {
+  "id": "642a842f3b872b80",
+  "file": "lag.mp3",
+  "name": "Lag",
+  "by": "Loyalty Freak Music",
+  "credit": "CC0 1.0",
+  "cues": [
+   46096.0,
+   783376.0,
+   null,
+   null
+  ],
+  "samples": 12950400,
+  "seconds": 269.8,
+  "bpm": 125.0,
+  "first": 46096.0,
+  "beat": 23040.0,
+  "full": 783376.0,
+  "sure": 1.0,
+  "key": "Bb minor",
+  "loud": 0.1089,
+  "trim": 1.653
+ },
+ {
+  "id": "e557d9fa86b8f688",
+  "file": "cant-stop-my-feet.mp3",
+  "name": "Can't Stop My Feet !",
+  "by": "Loyalty Freak Music",
+  "credit": "CC0 1.0",
+  "cues": [
+   44178.5,
+   398650.52783162607,
+   null,
+   null
+  ],
+  "samples": 8909058,
+  "seconds": 185.605375,
+  "bpm": 129.996,
+  "first": 44178.5,
+  "beat": 22154.527831626056,
+  "full": 398650.52783162607,
+  "sure": 1.0,
+  "key": "Bb minor",
+  "loud": 0.222,
+  "trim": 0.811
+ },
+ {
+  "id": "113f0ed518990d77",
+  "file": "grab-a-partner.mp3",
+  "name": "Grab A Partner",
+  "by": "Loyalty Freak Music",
+  "credit": "CC0 1.0",
+  "cues": [
+   0,
+   2126756.153846154,
+   null,
+   null
+  ],
+  "samples": 9202674,
+  "seconds": 191.722375,
+  "bpm": 130.0,
+  "first": -9.8,
+  "beat": 22153.846153846152,
+  "full": 2126756.153846154,
+  "sure": 1.0,
+  "key": "C# minor",
+  "loud": 0.2327,
+  "trim": 0.774
+ },
+ {
+  "id": "ad9521d17db4733d",
+  "file": "roller-fever.mp3",
+  "name": "Roller Fever",
+  "by": "Loyalty Freak Music",
+  "credit": "CC0 1.0",
+  "cues": [
+   0,
+   354403.1538461539,
+   null,
+   null
+  ],
+  "samples": 6991061,
+  "seconds": 145.64710416666668,
+  "bpm": 130.0,
+  "first": -57.8,
+  "beat": 22153.846153846152,
+  "full": 354403.1538461539,
+  "sure": 1.0,
+  "key": "C# minor",
+  "loud": 0.1891,
+  "trim": 0.952
+ },
+ {
+  "id": "b6c6300c9bfc659d",
+  "file": "flirting-time.mp3",
+  "name": "Flirting time",
+  "by": "Loyalty Freak Music",
+  "credit": "CC0 1.0",
+  "cues": [
+   0,
+   1023960.0,
+   null,
+   null
+  ],
+  "samples": 9216000,
+  "seconds": 192.0,
+  "bpm": 90.0,
+  "first": -40.0,
+  "beat": 32000.0,
+  "full": 1023960.0,
+  "sure": 1.0,
+  "key": "Bb minor",
+  "loud": 0.2131,
+  "trim": 0.845
+ }
+]
