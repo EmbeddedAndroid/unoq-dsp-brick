@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSP</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/studio/home.css">
+<link rel="stylesheet" href="/studio/frame.css">
+<script>{ let theme; try { theme = localStorage.theme; } catch {} document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }</script>
+<script type="module" src="/studio/home.js"></script>
+<body>
+<header>
+  <button id="theme" class="glyph" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path class="full" d="M12 4.5a7.5 7.5 0 0 1 0 15z"/></svg></button>
+  <div id="sea"><img class="dark" src="/studio/art/sea.svg" alt="" width="1300" height="280" loading="lazy"><img class="light" src="/studio/art/sea-light.svg" alt="" width="1300" height="280" loading="lazy"></div>
+  <h1 id="app">DSP</h1>
+  <p>Meet the third brain in your UNO Q. Go on, give it something to do.</p>
+</header>
+<main>
+  <p id="news" role="alert" hidden></p>
+  <ul id="new">
+    <li><a href="/#beat" data-demo="beat"><img class="dark" src="/studio/art/beat.svg" alt="" width="1300" height="184" loading="lazy"><img class="light" src="/studio/art/beat-light.svg" alt="" width="1300" height="184" loading="lazy"><h2>Beat the Board</h2><p>Think you're random? The DSP has doubts.</p><b>Start</b></a></li>
+    <li><a href="/#mixer" data-demo="mixer"><img class="dark" src="/studio/art/mixer.svg" alt="" width="1300" height="164" loading="lazy"><img class="light" src="/studio/art/mixer-light.svg" alt="" width="1300" height="164" loading="lazy"><h2>Mixer</h2><p>Mix two songs live. Then overload Linux. Who keeps the beat?</p><b>Start</b></a></li>
+    <li><a href="/#play" data-demo="play"><img class="dark" src="/studio/art/led.svg" alt="" width="1300" height="184" loading="lazy"><img class="light" src="/studio/art/led-light.svg" alt="" width="1300" height="184" loading="lazy"><h2>LED Studio</h2><p>Play a drum made of light, and rewrite its code as it rings.</p><b>Start</b></a></li>
+  </ul>
+  <p id="programs">Jump right in: <a href="/#drum" data-demo="play" data-world="drum">Drum</a> <a href="/#flame" data-demo="play" data-world="flame">Flame</a> <a href="/#song" data-demo="play" data-world="song">Song</a> <a href="/#seeds" data-demo="play" data-world="seeds">Seeds</a> <a href="/#learn" data-demo="play" data-world="learn">Learn</a></p>
+</main>

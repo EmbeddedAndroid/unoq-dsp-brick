@@ -1,0 +1,26 @@
+/* The way back to all demos: at the left of the header, the same on each page. And what a page says while another demo starts. */
+#demos { display: flex; align-items: center; gap: 9px; flex: none; min-height: 44px; margin-right: 12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: 700 17px/1 Recursive, system-ui, sans-serif; white-space: nowrap;
+  svg { width: 30px; height: 30px; display: block; } span::before { content: '\2039'; font-size: 24px; margin-right: 7px; vertical-align: -1px; } span { text-decoration: underline 1.5px color-mix(in srgb, currentcolor 45%, transparent); text-underline-offset: 6px; }
+  &:hover span { text-decoration-color: currentcolor; }
+  .dot { fill: #2c2925; } .first { fill: #1866e0; } .on { fill: #397ef0; } .now { fill: #f3a93c; } }
+[data-theme=light] #demos { .dot { fill: #d3ccbd; } .first { fill: #4283d0; } .on { fill: #286ab9; } .now { fill: #c47a0c; } }
+/* Then the name of the demo */
+/* Who does not want to give the DSP away goes back */
+/* No :has() in this file: with one, the browser works out the style of the whole page again for each text that changes, 40 ms on the board */
+[data-asks] header:not(#_) { position: relative; z-index: 10; background: none; > :not(#demos, #brand, h1) { visibility: hidden; } }
+[data-part] header:not(#_) { padding-left: max(16px, env(safe-area-inset-left)); }
+@media (min-width: 1000px) { [data-part] header:not(#_) { padding-left: 40px; } }
+#demos ~ #brand { display: flex; svg { display: none; } } #demos ~ :is(#brand, h1) { margin-right: 26px; font-size: 19px; font-weight: 900; color: inherit; b { display: block; } } #demos ~ h1:not(#app) { display: none; }
+@media (min-width: 640px) { [data-part=play] #demos { margin-right: 26px; } }
+@media (max-width: 1099px) { #demos ~ #brand { display: none; } }
+@media (max-width: 639px) { #demos ~ h1 { display: none !important; } [data-part=mixer] #demos { margin-right: auto !important; } }
+@media (max-width: 639px) { #demos { margin-right: 10px; svg { width: 26px; height: 26px; } } }
+#goes { position: fixed; inset: 0; z-index: 99; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: #0d0c0b; color: #ece7dd; font: 400 18px/1.4 Recursive, system-ui, sans-serif;
+  b { font-size: clamp(30px, 6vw, 52px); font-weight: 900; line-height: 1.1; } p { max-width: 30em; color: #a59e92; margin: 0; } i { display: block; width: min(320px, 70vw); height: 5px; border-radius: 3px; background: linear-gradient(#f3a93c 0 0) 0 / var(--part, 0%) 100% no-repeat #2b2824; } }
+[data-theme=light] #goes { background: #fcfbf8; color: #1c1a17; p { color: #5f594f; } i { background-color: #ddd8cc; } }
+/* LED Studio on a phone: the way back and the buttons, and the programs in a line of their own */
+@media (max-width: 639px) {
+  [data-part] header:not(#_) { > h1, > #brand { white-space: nowrap; } }
+  [data-part=play] header:not(#_) { flex-wrap: wrap; height: auto; padding-right: 16px; > #demos { margin-right: auto; } > #worlds { order: 9; flex: 0 0 100%; display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin: 0; min-width: 0; overflow-x: auto; } }
+}
+@media (max-width: 379px) { #demos { margin-right: 6px; svg { display: none; } } [data-part] header:not(#_) > h1#app { margin-right: 0; font-size: 17px; white-space: nowrap; } }

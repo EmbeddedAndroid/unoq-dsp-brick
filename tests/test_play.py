@@ -35,7 +35,7 @@ if READY:
 TONE = "#include <unoq_play.h>\nKNOB(hz, 480, 20, 9000);\nfloat sound(float t) { return sine(hz) * 0.5; }\n" \
        "float light(float x, float y, float t) { return x == 3; }\n"
 
-NAME = re.search(r"^name: (.*)", (HERE.parent / "examples/live-leds/app.yaml").read_text())[1]  # it stands only there
+NAME = re.search(r"^name: (.*)", (HERE.parent / "examples/studio/app.yaml").read_text())[1]  # it stands only there
 
 class Page:
     """What a browser does."""
@@ -108,7 +108,7 @@ class Server:
         self.dir = tempfile.TemporaryDirectory()
         self.matrix = Path(self.dir.name, "matrix")
         self.log = open(f"{self.dir.name}/log", "w+")
-        shutil.copy(HERE.parent / "examples/live-leds/app.yaml", self.dir.name)
+        shutil.copy(HERE.parent / "examples/studio/app.yaml", self.dir.name)
         for name, source in files:
             Path(self.dir.name, name).parent.mkdir(exist_ok=True)
             Path(self.dir.name, name).write_text(source)

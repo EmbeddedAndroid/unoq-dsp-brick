@@ -1,0 +1,9 @@
+name: DSP Studio
+description: Meet the third brain in your UNO Q. Play against it, mix music, and program it in C while it runs.
+icon: 🔵
+ports: []
+bricks:
+  - arduino:web_ui
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"
