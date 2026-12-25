@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: Apache-2.0
+board:
+  name: arduino_uno_q_adsp
+  full_name: Arduino UNO Q, audio DSP
+  vendor: arduino
+  socs:
+    - name: qrb2210

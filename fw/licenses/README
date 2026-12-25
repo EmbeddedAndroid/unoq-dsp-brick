@@ -1,0 +1,43 @@
+Licences of the parts of this container
+=======================================
+
+The service, the headers for DSP code and our own files in fw
+
+LICENSE
+  Apache-2.0. Source: https://github.com/EmbeddedAndroid/unoq-dsp-brick
+
+What is linked into the DSP firmware, read from its link maps
+
+Zephyr
+  Apache-2.0. The kernel, drivers and the loader for user code.
+getopt
+  BSD-3-Clause. One file of Zephyr, only a constant of it is in the image.
+picolibc
+  BSD and similar. The C and math library of Zephyr.
+LLVM
+  Apache-2.0 with LLVM exception. Arithmetic helpers of compiler-rt, one of
+  them in H2.
+H2
+  BSD-3-Clause-Clear. Qualcomm's hypervisor, with the patches in fw/h2.
+
+Everything else
+
+compiler/
+  clang 19, the linker lld 19 and their libraries, from Debian.
+compiler.txt
+  The files of these packages that are in the container.
+/usr/share/doc/*/copyright
+  All other Debian packages. The GPL, the LGPL and other long texts are in
+  /usr/share/common-licenses.
+
+Source code
+
+packages.txt
+  All Debian packages in the container, one in each line: name, version,
+  source package, version of the source package. The source code of exactly
+  this version is at
+  https://snapshot.debian.org/package/SOURCE-PACKAGE/SOURCE-VERSION/
+
+The rest is at https://github.com/EmbeddedAndroid/unoq-dsp-brick. The file
+fw/setup.sh there names the version of each part of the firmware and where it
+comes from.
