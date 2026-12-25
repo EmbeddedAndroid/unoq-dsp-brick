@@ -99,6 +99,20 @@ class Compile(unittest.TestCase):
     def test_instructions(self):
         compiler.compile_c("#include <hexagon_protos.h>\n" + OK % "\treturn Q6_R_popcount_P(n);")
 
+    def test_docs(self):
+        """What people copy from the documentation compiles. A piece without a function gets one around it."""
+        pieces = [c for f in ("README.md", "docs/API.md", "src/embeddedandroid/dsp/README.md")
+                  for c in re.findall(r"```c\n(.*?)```", (ROOT / f).read_text(), re.S)]
+        self.assertGreater(len(pieces), 7)
+        for c in pieces:
+            if not re.search(r"^\w.*\).*\n\{|^int \w+\(void\);", c, re.M):
+                head = "".join(re.findall(r"#include.*\n", c))
+                c = (f"#include <unoq_dsp.h>\n#include <hexagon_protos.h>\n{head}static int32_t w[256] __attribute__((aligned(1024))), v[256];\n"
+                     "int process(const void *in, int n, void *out, int max)\n{\n\tint16_t *a = out, *b = a;\n\t{\n"
+                     f"{c.replace(head, '') if head else c}\t}}\n\treturn v[0] + w[0] + a[0] + b[0];\n}}\n")
+            with self.subTest(c):
+                self.assertEqual([w for w in compiler.compile_c(c, "docs.c")[1] if "Unused variable" not in w], [])
+
     def test_unknown_name(self):
         text = self.fails(OK % "\treturn zoom;", "pattern.c, line 5: 'zoom' is not known here")
         self.assertIn("   5 |     return zoom;\n       |            ^", text)
