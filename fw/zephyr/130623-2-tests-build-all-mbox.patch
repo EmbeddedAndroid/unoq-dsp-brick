@@ -1,0 +1,46 @@
+From 1841afa6f957c39bacdae2d8499bad76a8e0a2a9 Mon Sep 17 00:00:00 2001
+From: Dhruv Menon <dhrumeno@qti.qualcomm.com>
+Date: Wed, 23 Dec 2026 14:23:49 +0530
+Subject: [PATCH 2/2] tests: drivers: build_all: mbox: add qcom,q6ss-ipc
+
+Add a qcom,q6ss-ipc node to the qemu_hexagon_virt overlay so the
+driver gets build coverage.
+
+Signed-off-by: Dhruv Menon <dhrumeno@qti.qualcomm.com>
+---
+ .../qemu_hexagon_qemu_hexagon_virt.overlay       | 16 ++++++++++++++++
+ tests/drivers/build_all/mbox/tests.yaml          |  1 +
+ 2 files changed, 17 insertions(+)
+ create mode 100644 tests/drivers/build_all/mbox/boards/qemu_hexagon_qemu_hexagon_virt.overlay
+
+diff --git a/tests/drivers/build_all/mbox/boards/qemu_hexagon_qemu_hexagon_virt.overlay b/tests/drivers/build_all/mbox/boards/qemu_hexagon_qemu_hexagon_virt.overlay
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7d940af393a275ee3c563c228b7c61506803657
+--- /dev/null
++++ b/tests/drivers/build_all/mbox/boards/qemu_hexagon_qemu_hexagon_virt.overlay
+@@ -0,0 +1,16 @@
++/*
++ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++/ {
++	soc {
++		mailbox@a488000 {
++			compatible = "qcom,q6ss-ipc";
++			reg = <0x0a488000 0x4>;
++			interrupts = <46 0>, <8 0>;
++			#mbox-cells = <1>;
++		};
++	};
++};
+diff --git a/tests/drivers/build_all/mbox/tests.yaml b/tests/drivers/build_all/mbox/tests.yaml
+index 014525418e9dfe6cdba8270675ecabc55750d888..e80084397dd8aab367dafd977064e4268f3e2d35 100644
+--- a/tests/drivers/build_all/mbox/tests.yaml
++++ b/tests/drivers/build_all/mbox/tests.yaml
+@@ -9,3 +9,4 @@ tests:
+       - rpi_pico2/rp2350a/m33_0
+       - qemu_cortex_m3
+       - qemu_cortex_a53
++      - qemu_hexagon/qemu_hexagon_virt

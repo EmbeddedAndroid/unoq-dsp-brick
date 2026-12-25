@@ -1,0 +1,300 @@
+From 9c57e98e65e46df65da2c6c2ec558a941b92970c Mon Sep 17 00:00:00 2001
+From: Dhruv Menon <dhrumeno@qti.qualcomm.com>
+Date: Wed, 23 Dec 2026 14:23:49 +0530
+Subject: [PATCH 1/2] drivers: mbox: add Qualcomm QDSP6SS IPC doorbell driver
+
+Hexagon subsystems without an IPCC signal the other processors through
+the QDSP6SS IPC register. Writing a bit raises the matching interrupt on
+the remote side, and each doorbell coming back has an interrupt line of
+its own.
+
+Add an mbox driver for it. A TX channel is the IPC bit and an RX channel
+is the index of its interrupt in the devicetree. The lines are edge
+triggered, so the ISR has nothing to clear and only runs the callback.
+
+Signed-off-by: Dhruv Menon <dhrumeno@qti.qualcomm.com>
+---
+ drivers/mbox/CMakeLists.txt          |   1 +
+ drivers/mbox/Kconfig                 |   1 +
+ drivers/mbox/Kconfig.qcom_q6ss       |  10 ++
+ drivers/mbox/mbox_qcom_q6ss_ipc.c    | 184 +++++++++++++++++++++++++++
+ dts/bindings/mbox/qcom,q6ss-ipc.yaml |  38 ++++++
+ 5 files changed, 234 insertions(+)
+ create mode 100644 drivers/mbox/Kconfig.qcom_q6ss
+ create mode 100644 drivers/mbox/mbox_qcom_q6ss_ipc.c
+ create mode 100644 dts/bindings/mbox/qcom,q6ss-ipc.yaml
+
+diff --git a/drivers/mbox/CMakeLists.txt b/drivers/mbox/CMakeLists.txt
+index 46ea58f5cdbe00b8ac76f2b8d3740e96a9d27e44..c0f05945fb64e1c28835ad9b612ac3b1f7c194cd 100644
+--- a/drivers/mbox/CMakeLists.txt
++++ b/drivers/mbox/CMakeLists.txt
+@@ -26,6 +26,7 @@ zephyr_library_sources_ifdef(CONFIG_MBOX_NRF_VEVIF_TASK_TX mbox_nrf_vevif_task_t
+ zephyr_library_sources_ifdef(CONFIG_MBOX_NXP_IMX_MU mbox_nxp_imx_mu.c)
+ zephyr_library_sources_ifdef(CONFIG_MBOX_NXP_MAILBOX mbox_nxp_mailbox.c)
+ zephyr_library_sources_ifdef(CONFIG_MBOX_NXP_S32_MRU mbox_nxp_s32_mru.c)
++zephyr_library_sources_ifdef(CONFIG_MBOX_QCOM_Q6SS_IPC mbox_qcom_q6ss_ipc.c)
+ zephyr_library_sources_ifdef(CONFIG_MBOX_RENESAS_RA_IPC mbox_renesas_ra_ipc.c)
+ zephyr_library_sources_ifdef(CONFIG_MBOX_RENESAS_RCAR_MFIS mbox_renesas_rcar_mfis.c)
+ zephyr_library_sources_ifdef(CONFIG_MBOX_RENESAS_RZ_MHU mbox_renesas_rz_mhu.c)
+diff --git a/drivers/mbox/Kconfig b/drivers/mbox/Kconfig
+index 48476c329699df5b8e1c53a74613f53731a95111..dc6eb09bea85ef26d0bd0740bec3229e79fd80da 100644
+--- a/drivers/mbox/Kconfig
++++ b/drivers/mbox/Kconfig
+@@ -29,6 +29,7 @@ source "drivers/mbox/Kconfig.nrfx"
+ source "drivers/mbox/Kconfig.nxp_imx"
+ source "drivers/mbox/Kconfig.nxp_mailbox"
+ source "drivers/mbox/Kconfig.nxp_s32"
++source "drivers/mbox/Kconfig.qcom_q6ss"
+ source "drivers/mbox/Kconfig.renesas_ra"
+ source "drivers/mbox/Kconfig.renesas_rcar"
+ source "drivers/mbox/Kconfig.renesas_rz"
+diff --git a/drivers/mbox/Kconfig.qcom_q6ss b/drivers/mbox/Kconfig.qcom_q6ss
+new file mode 100644
+index 0000000000000000000000000000000000000000..a60b00376a59aec4ea1c6d0032afcda4df98b4d5
+--- /dev/null
++++ b/drivers/mbox/Kconfig.qcom_q6ss
+@@ -0,0 +1,10 @@
++# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++# SPDX-License-Identifier: Apache-2.0
++
++config MBOX_QCOM_Q6SS_IPC
++	bool "Qualcomm QDSP6SS IPC doorbells"
++	default y
++	depends on DT_HAS_QCOM_Q6SS_IPC_ENABLED
++	help
++	  Enable the doorbell driver for Hexagon subsystems that have no
++	  IPCC and signal other processors through the QDSP6SS IPC register.
+diff --git a/drivers/mbox/mbox_qcom_q6ss_ipc.c b/drivers/mbox/mbox_qcom_q6ss_ipc.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..07c9702ad56cd1ab9427690011a0c662fa8cddf1
+--- /dev/null
++++ b/drivers/mbox/mbox_qcom_q6ss_ipc.c
+@@ -0,0 +1,184 @@
++/*
++ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++/*
++ * Mailbox driver for the QDSP6SS IPC register, which Hexagon subsystems
++ * without an IPCC use as a doorbell. Setting bit n fires interrupt n at the
++ * other processors. Incoming doorbells each have their own interrupt line,
++ * so a TX channel is a bit number and an RX channel is an index into the
++ * node's interrupts.
++ */
++
++#define DT_DRV_COMPAT qcom_q6ss_ipc
++
++#include <zephyr/device.h>
++#include <zephyr/drivers/mbox.h>
++#include <zephyr/irq.h>
++#include <zephyr/kernel.h>
++#include <zephyr/sys/barrier.h>
++#include <zephyr/sys/device_mmio.h>
++#include <zephyr/sys/sys_io.h>
++#include <zephyr/sys/util.h>
++
++#define IPC_BITS 32U
++
++struct mbox_q6ss_ipc_rx {
++	const struct device *dev;
++	mbox_channel_id_t channel;
++	mbox_callback_t cb;
++	void *user_data;
++};
++
++struct mbox_q6ss_ipc_config {
++	DEVICE_MMIO_ROM;
++	void (*irq_config)(void);
++	const unsigned int *irqs;
++	size_t num_rx;
++};
++
++struct mbox_q6ss_ipc_data {
++	DEVICE_MMIO_RAM;
++	struct mbox_q6ss_ipc_rx *rx;
++};
++
++static int mbox_q6ss_ipc_send(const struct device *dev, mbox_channel_id_t channel,
++			      const struct mbox_msg *msg)
++{
++	if (channel >= IPC_BITS) {
++		return -EINVAL;
++	}
++
++	if (msg != NULL && msg->size != 0) {
++		return -EMSGSIZE;
++	}
++
++	/* Order shared memory writes before ringing the remote */
++	barrier_dsync_fence_full();
++	sys_write32(BIT(channel), DEVICE_MMIO_GET(dev));
++
++	return 0;
++}
++
++static int mbox_q6ss_ipc_register_callback(const struct device *dev, mbox_channel_id_t channel,
++					   mbox_callback_t cb, void *user_data)
++{
++	const struct mbox_q6ss_ipc_config *cfg = dev->config;
++	struct mbox_q6ss_ipc_data *data = dev->data;
++	unsigned int key;
++
++	if (channel >= cfg->num_rx) {
++		return -EINVAL;
++	}
++
++	key = irq_lock();
++	data->rx[channel].user_data = user_data;
++	data->rx[channel].cb = cb;
++	irq_unlock(key);
++
++	return 0;
++}
++
++static int mbox_q6ss_ipc_mtu_get(const struct device *dev)
++{
++	ARG_UNUSED(dev);
++
++	return 0;
++}
++
++static uint32_t mbox_q6ss_ipc_max_channels_get(const struct device *dev)
++{
++	ARG_UNUSED(dev);
++
++	return IPC_BITS;
++}
++
++static int mbox_q6ss_ipc_set_enabled(const struct device *dev, mbox_channel_id_t channel,
++				     bool enabled)
++{
++	const struct mbox_q6ss_ipc_config *cfg = dev->config;
++
++	if (channel >= cfg->num_rx) {
++		return -EINVAL;
++	}
++
++	if (enabled) {
++		irq_enable(cfg->irqs[channel]);
++	} else {
++		irq_disable(cfg->irqs[channel]);
++	}
++
++	return 0;
++}
++
++static void mbox_q6ss_ipc_isr(const void *arg)
++{
++	const struct mbox_q6ss_ipc_rx *rx = arg;
++
++	/* Edge triggered, and the arch unmasks the line once we return */
++	if (rx->cb != NULL) {
++		rx->cb(rx->dev, rx->channel, rx->user_data, NULL);
++	}
++}
++
++static int mbox_q6ss_ipc_init(const struct device *dev)
++{
++	const struct mbox_q6ss_ipc_config *cfg = dev->config;
++
++	DEVICE_MMIO_MAP(dev, K_MEM_CACHE_NONE);
++	cfg->irq_config();
++
++	return 0;
++}
++
++static DEVICE_API(mbox, mbox_q6ss_ipc_api) = {
++	.send = mbox_q6ss_ipc_send,
++	.register_callback = mbox_q6ss_ipc_register_callback,
++	.mtu_get = mbox_q6ss_ipc_mtu_get,
++	.max_channels_get = mbox_q6ss_ipc_max_channels_get,
++	.set_enabled = mbox_q6ss_ipc_set_enabled,
++};
++
++#define MBOX_Q6SS_IPC_IRQN(i, n) DT_INST_IRQN_BY_IDX(n, i)
++
++#define MBOX_Q6SS_IPC_RX(i, n)                                                                     \
++	{                                                                                          \
++		.dev = DEVICE_DT_INST_GET(n),                                                      \
++		.channel = i,                                                                      \
++	}
++
++#define MBOX_Q6SS_IPC_IRQ_CONNECT(i, n)                                                            \
++	IRQ_CONNECT(DT_INST_IRQN_BY_IDX(n, i), 0, mbox_q6ss_ipc_isr, &mbox_q6ss_ipc_rx_##n[i], 0)
++
++#define MBOX_Q6SS_IPC_INIT(n)                                                                      \
++	static struct mbox_q6ss_ipc_rx mbox_q6ss_ipc_rx_##n[] = {                                  \
++		LISTIFY(DT_NUM_IRQS(DT_DRV_INST(n)), MBOX_Q6SS_IPC_RX, (,), n)                     \
++	};                                                                                         \
++                                                                                                   \
++	static const unsigned int mbox_q6ss_ipc_irqs_##n[] = {                                     \
++		LISTIFY(DT_NUM_IRQS(DT_DRV_INST(n)), MBOX_Q6SS_IPC_IRQN, (,), n)                   \
++	};                                                                                         \
++                                                                                                   \
++	static void mbox_q6ss_ipc_irq_config_##n(void)                                             \
++	{                                                                                          \
++		LISTIFY(DT_NUM_IRQS(DT_DRV_INST(n)), MBOX_Q6SS_IPC_IRQ_CONNECT, (;), n);           \
++	}                                                                                          \
++                                                                                                   \
++	static const struct mbox_q6ss_ipc_config mbox_q6ss_ipc_config_##n = {                      \
++		DEVICE_MMIO_ROM_INIT(DT_DRV_INST(n)),                                              \
++		.irq_config = mbox_q6ss_ipc_irq_config_##n,                                        \
++		.irqs = mbox_q6ss_ipc_irqs_##n,                                                    \
++		.num_rx = ARRAY_SIZE(mbox_q6ss_ipc_irqs_##n),                                      \
++	};                                                                                         \
++                                                                                                   \
++	static struct mbox_q6ss_ipc_data mbox_q6ss_ipc_data_##n = {                                \
++		.rx = mbox_q6ss_ipc_rx_##n,                                                        \
++	};                                                                                         \
++                                                                                                   \
++	DEVICE_DT_INST_DEFINE(n, mbox_q6ss_ipc_init, NULL, &mbox_q6ss_ipc_data_##n,                \
++			      &mbox_q6ss_ipc_config_##n, PRE_KERNEL_1, CONFIG_MBOX_INIT_PRIORITY,  \
++			      &mbox_q6ss_ipc_api);
++
++DT_INST_FOREACH_STATUS_OKAY(MBOX_Q6SS_IPC_INIT)
+diff --git a/dts/bindings/mbox/qcom,q6ss-ipc.yaml b/dts/bindings/mbox/qcom,q6ss-ipc.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b272b68ce8e3d9c134acb823501a7cda01de46ec
+--- /dev/null
++++ b/dts/bindings/mbox/qcom,q6ss-ipc.yaml
+@@ -0,0 +1,38 @@
++# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++# SPDX-License-Identifier: Apache-2.0
++
++description: |
++  Doorbell mailbox of a Qualcomm Hexagon subsystem that has no IPCC.
++
++  reg points at the write-only QDSP6SS IPC register. Writing bit n raises
++  interrupt n at the other processors, so the TX channel is the bit number.
++
++  Each incoming doorbell has its own rising edge interrupt. The RX channel
++  selects one of them by its index in interrupts.
++
++compatible: "qcom,q6ss-ipc"
++
++include: [base.yaml, mailbox-controller.yaml]
++
++properties:
++  reg:
++    required: true
++
++  interrupts:
++    required: true
++
++  "#mbox-cells":
++    const: 1
++
++mbox-cells:
++  - channel
++
++examples:
++  - |
++    /* QRB2210 ADSP. APPS doorbells come in on L2VIC 46 and 8 (HVM vIRQ 78 and 40) */
++    ipc: mailbox@a488000 {
++        compatible = "qcom,q6ss-ipc";
++        reg = <0x0a488000 0x4>;
++        interrupts = <78 0>, <40 0>;
++        #mbox-cells = <1>;
++    };

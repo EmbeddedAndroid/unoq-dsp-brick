@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tyler Baker <tyler.baker@oss.qualcomm.com>
+Date: Tue, 22 Dec 2026 15:06:46 -0500
+Subject: [PATCH] linux: do not copy the file name of the kernel
+
+loadlinux copies its argument into a buffer of 256 bytes with sscanf()
+and no limit. Point to the argument instead.
+
+With NO_LOAD and NO_PRINT the only thing that loadlinux then needs from a
+C library is exit().
+
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+---
+ linux/loadlinux.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/linux/loadlinux.c b/linux/loadlinux.c
+index ca88705..33b45bd 100644
+--- a/linux/loadlinux.c
++++ b/linux/loadlinux.c
+@@ -267,13 +267,13 @@ void print_infos() {
+ 
+ int main(int argc, char *argv[]) {
+ 
+-	char fname[256] = "vmlinux.bin";
++	char *fname = "vmlinux.bin";
+ 	unsigned long linux_vm;
+ 	int status, cpus;
+ 	unsigned int kerror;
+ 
+ 	if (argc > 1) {
+-		sscanf(argv[1], "%s", fname);
++		fname = argv[1];
+ 	}
+ 
+ 	PRINTF("loadlinux: H2 started\n");
+-- 
+2.47.3
+

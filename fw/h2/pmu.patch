@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Brian Cain <brian.cain@oss.qualcomm.com>
+Date: Tue, 8 Dec 2026 21:26:19 -0600
+Subject: [PATCH 2/6] h2: use register forms LLVM can assemble
+
+LLVM does not know several PMU register names. Name those registers by
+number, which both LLVM and Hexagon Tools accept, so the same sources
+build with either.
+
+pmucfg is the one that does not fail: LLVM knows the name, but for S53
+instead of S58.
+
+[Tyler: from qualcomm/toolchain_for_hexagon 8748b1ae9431, only the PMU
+ part, this revision has no bestwait]
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+---
+ kernel/util/hw/hw.h | 27 +++++++++++++++------------
+ 1 file changed, 15 insertions(+), 12 deletions(-)
+
+diff --git a/kernel/util/hw/hw.h b/kernel/util/hw/hw.h
+index 483b4b2..ce54037 100644
+--- a/kernel/util/hw/hw.h
++++ b/kernel/util/hw/hw.h
+@@ -440,15 +440,15 @@ static inline int IS_BKL_LOCKED(void)
+ 
+ #if (ARCHV >= 3)
+ 
+-#define MAKE_SETGET(REG) \
++#define MAKE_SETGET_AS(REG, ASMREG) \
+ static inline u32_t H2K_get_##REG() \
+-{ u32_t ret; asm volatile (" %0 = " #REG : "=r"(ret)); return ret; } \
++{ u32_t ret; asm volatile (" %0 = " ASMREG : "=r"(ret)); return ret; } \
+ static inline void H2K_set_##REG(u32_t val) \
+-{ asm volatile ( #REG " = %0" : : "r"(val)); }
++{ asm volatile ( ASMREG " = %0" : : "r"(val)); }
+ 
+ #else
+ 
+-#define MAKE_SETGET(REG) \
++#define MAKE_SETGET_AS(REG, ASMREG) \
+ static inline u32_t H2K_get_##REG() \
+ { return 0; } \
+ static inline void H2K_set_##REG(u32_t val) \
+@@ -456,19 +456,21 @@ static inline void H2K_set_##REG(u32_t val) \
+ 
+ #endif
+ 
+-MAKE_SETGET(pmucfg)
++#define MAKE_SETGET(REG) MAKE_SETGET_AS(REG, #REG)
++
++MAKE_SETGET_AS(pmucfg, "s58")
+ MAKE_SETGET(pmuevtcfg)
+-MAKE_SETGET(pmuevtcfg1)
+-MAKE_SETGET(pmustid0)
+-MAKE_SETGET(pmustid1)
++MAKE_SETGET_AS(pmuevtcfg1, "s54")
++MAKE_SETGET_AS(pmustid0, "s53")
++MAKE_SETGET_AS(pmustid1, "s55")
+ MAKE_SETGET(pmucnt0)
+ MAKE_SETGET(pmucnt1)
+ MAKE_SETGET(pmucnt2)
+ MAKE_SETGET(pmucnt3)
+-MAKE_SETGET(pmucnt4)
+-MAKE_SETGET(pmucnt5)
+-MAKE_SETGET(pmucnt6)
+-MAKE_SETGET(pmucnt7)
++MAKE_SETGET_AS(pmucnt4, "s44")
++MAKE_SETGET_AS(pmucnt5, "s45")
++MAKE_SETGET_AS(pmucnt6, "s46")
++MAKE_SETGET_AS(pmucnt7, "s47")
+ MAKE_SETGET(elr)
+ MAKE_SETGET(gp)
+ 
+@@ -480,6 +482,7 @@ MAKE_SETGET(ccr)
+ #endif
+ 
+ #undef MAKE_SETGET
++#undef MAKE_SETGET_AS
+ 
+ static inline void H2K_dccleana(void *ptr)
+ {

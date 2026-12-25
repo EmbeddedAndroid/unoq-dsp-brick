@@ -1,0 +1,593 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tyler Baker <tyler.baker@oss.qualcomm.com>
+Date: Wed, 23 Dec 2026 03:10:22 +0000
+Subject: [PATCH 3/6] h2: put predicates in parentheses
+
+"if !p0 jump" is an error for LLVM in inline assembly and a warning in
+assembler files. Hexagon Tools take both forms.
+
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+---
+ kernel/event/dma/dma.ref.S          |  2 +-
+ kernel/mem/tlbmiss/tlbmiss.ref.S    |  4 +-
+ kernel/util/atomic/atomic.h         |  6 +--
+ libs/blast/src/blast_lifo.S         |  8 +--
+ libs/h2/atomic/h2_atomic.ref.c      | 24 ++++-----
+ libs/qurt/include/qurt_atomic_ops.h | 80 ++++++++++++++---------------
+ libs/qurt/src/qurt_lifo.S           |  8 +--
+ 7 files changed, 66 insertions(+), 66 deletions(-)
+
+diff --git a/kernel/event/dma/dma.ref.S b/kernel/event/dma/dma.ref.S
+index 98fd391..a4c4da2 100644
+--- a/kernel/event/dma/dma.ref.S
++++ b/kernel/event/dma/dma.ref.S
+@@ -26,7 +26,7 @@ FUNC_START H2K_handle_dma .text.core.dma .p2align 2
+ 	r3:2 = memd_locked(r10)
+ 	r3:2 = add(r3:2, r5:4)
+ 	memd_locked(r10, p0) = r3:2
+-	if !p0 jump .Lagain
++	if (!p0) jump .Lagain
+ #endif
+ 	r2 = badva  // expected by tlbmiss_common
+ 	jump H2K_tlbmiss_common
+diff --git a/kernel/mem/tlbmiss/tlbmiss.ref.S b/kernel/mem/tlbmiss/tlbmiss.ref.S
+index b432fb2..981a4e7 100644
+--- a/kernel/mem/tlbmiss/tlbmiss.ref.S
++++ b/kernel/mem/tlbmiss/tlbmiss.ref.S
+@@ -46,7 +46,7 @@ FUNC_START H2K_handle_tlbmissx .text.mem.tlbmiss .p2align 2
+ 	r3:2 = memd_locked(r10)
+ 	r3:2 = add(r3:2, r5:4)
+ 	memd_locked(r10, p0) = r3:2
+-	if !p0 jump 2b
++	if (!p0) jump 2b
+ 3:
+ #endif
+ 
+@@ -76,7 +76,7 @@ FUNC_START H2K_handle_tlbmissrw .text.mem.tlbmiss .p2align 2
+ 	r3:2 = memd_locked(r10)
+ 	r3:2 = add(r3:2, r5:4)
+ 	memd_locked(r10, p0) = r3:2
+-	if !p0 jump 4b
++	if (!p0) jump 4b
+ 5:
+ #endif
+ 
+diff --git a/kernel/util/atomic/atomic.h b/kernel/util/atomic/atomic.h
+index 8e60432..46fb62d 100644
+--- a/kernel/util/atomic/atomic.h
++++ b/kernel/util/atomic/atomic.h
+@@ -101,7 +101,7 @@ static inline u32_t H2K_atomic_add(u32_t *word, u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = add(%0, %2)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -117,7 +117,7 @@ static inline u32_t H2K_atomic_or(u32_t *word, u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = or(%0, %2)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -131,7 +131,7 @@ static inline u64_t H2K_atomic_add64(u64_t *word, u64_t val) {
+ 			 "1: %0 = memd_locked(%3)\n"
+ 			 "   %0 = add(%0, %2)\n"
+ 			 "   memd_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+diff --git a/libs/blast/src/blast_lifo.S b/libs/blast/src/blast_lifo.S
+index cc4de07..edb05a3 100644
+--- a/libs/blast/src/blast_lifo.S
++++ b/libs/blast/src/blast_lifo.S
+@@ -13,13 +13,13 @@ blast_lifo_pop:
+ 	r2 = memw_locked(r0)
+ 	{
+ 		p0 = cmp.eq(r2,#0)
+-		if p0.new jump:nt 1f 
+-		if !p0.new r1 = memw( r2 ) 
++		if (p0.new) jump:nt 1f
++		if (!p0.new) r1 = memw( r2 )
+ 	}
+ 	memw_locked(r0,p0) = r1
+ 	{
+-		if p0 jumpr r31
+-		if p0 r0 = r2
++		if (p0) jumpr r31
++		if (p0) r0 = r2
+ 	}
+ 	jump qurt_lifo_pop
+ 1:
+diff --git a/libs/h2/atomic/h2_atomic.ref.c b/libs/h2/atomic/h2_atomic.ref.c
+index 6c10dfc..fa9027d 100644
+--- a/libs/h2/atomic/h2_atomic.ref.c
++++ b/libs/h2/atomic/h2_atomic.ref.c
+@@ -102,7 +102,7 @@ atomic_u32_t h2_atomic_add32(atomic_u32_t *word, atomic_u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = add(%0, %2)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -115,7 +115,7 @@ atomic_u32_t h2_atomic_sub32(atomic_u32_t *word, atomic_u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = sub(%0, %2)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -128,7 +128,7 @@ atomic_u32_t h2_atomic_bus32(atomic_u32_t *word, atomic_u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = sub(%2, %0)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -141,7 +141,7 @@ atomic_u32_t h2_atomic_or32(atomic_u32_t *word, atomic_u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = or(%0, %2)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -154,7 +154,7 @@ atomic_u32_t h2_atomic_and32(atomic_u32_t *word, atomic_u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = and(%0, %2)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -167,7 +167,7 @@ atomic_u32_t h2_atomic_xor32(atomic_u32_t *word, atomic_u32_t val) {
+ 			 "1: %0 = memw_locked(%3)\n"
+ 			 "   %0 = xor(%0, %2)\n"
+ 			 "   memw_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -254,7 +254,7 @@ atomic_u64_t h2_atomic_add64(atomic_u64_t *word, atomic_u64_t val) {
+ 			 "1: %0 = memd_locked(%3)\n"
+ 			 "   %0 = add(%0, %2)\n"
+ 			 "   memd_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -267,7 +267,7 @@ atomic_u64_t h2_atomic_sub64(atomic_u64_t *word, atomic_u64_t val) {
+ 			 "1: %0 = memd_locked(%3)\n"
+ 			 "   %0 = sub(%0, %2)\n"
+ 			 "   memd_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -280,7 +280,7 @@ atomic_u64_t h2_atomic_bus64(atomic_u64_t *word, atomic_u64_t val) {
+ 			 "1: %0 = memd_locked(%3)\n"
+ 			 "   %0 = sub(%2, %0)\n"
+ 			 "   memd_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -293,7 +293,7 @@ atomic_u64_t h2_atomic_or64(atomic_u64_t *word, atomic_u64_t val) {
+ 			 "1: %0 = memd_locked(%3)\n"
+ 			 "   %0 = or(%0, %2)\n"
+ 			 "   memd_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -306,7 +306,7 @@ atomic_u64_t h2_atomic_and64(atomic_u64_t *word, atomic_u64_t val) {
+ 			 "1: %0 = memd_locked(%3)\n"
+ 			 "   %0 = and(%0, %2)\n"
+ 			 "   memd_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+@@ -319,7 +319,7 @@ atomic_u64_t h2_atomic_xor64(atomic_u64_t *word, atomic_u64_t val) {
+ 			 "1: %0 = memd_locked(%3)\n"
+ 			 "   %0 = xor(%0, %2)\n"
+ 			 "   memd_locked(%3, p0) = %0\n"
+-			 "   if !p0 jump 1b\n"
++			 "   if (!p0) jump 1b\n"
+ 			 : "=&r"(t),"+m"(*word)
+ 			 : "r"(val),"r"(word)
+ 			 : "p0");
+diff --git a/libs/qurt/include/qurt_atomic_ops.h b/libs/qurt/include/qurt_atomic_ops.h
+index 00ac2cb..088b5ff 100644
+--- a/libs/qurt/include/qurt_atomic_ops.h
++++ b/libs/qurt/include/qurt_atomic_ops.h
+@@ -119,7 +119,7 @@ qurt_atomic_set(unsigned int* target, unsigned int value)
+     __asm__ __volatile__(
+         "1:     %0 = memw_locked(%2)\n"
+         "       memw_locked(%2, p0) = %3\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (tmp),"+m" (*target)
+         : "r" (target), "r" (value)
+         : "p0");
+@@ -136,7 +136,7 @@ qurt_atomic_and(unsigned int* target, unsigned int mask)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = and(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target),"r" (mask)
+         : "p0");
+@@ -151,7 +151,7 @@ qurt_atomic_and_return(unsigned int* target, unsigned int mask)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = and(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -168,7 +168,7 @@ qurt_atomic_or(unsigned int* target, unsigned int mask)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = or(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -183,7 +183,7 @@ qurt_atomic_or_return(unsigned int* target, unsigned int mask)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = or(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -200,7 +200,7 @@ qurt_atomic_xor(unsigned int* target, unsigned int mask)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = xor(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -215,7 +215,7 @@ qurt_atomic_xor_return(unsigned int* target, unsigned int mask)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = xor(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -237,7 +237,7 @@ qurt_atomic_set_bit(unsigned int *target, unsigned int bit)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = setbit(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*wtarget)
+         : "r" (wtarget), "r" (sbit)
+         : "p0");
+@@ -255,7 +255,7 @@ qurt_atomic_clear_bit(unsigned int *target, unsigned int bit)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = clrbit(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*wtarget)
+         : "r" (wtarget), "r" (sbit)
+         : "p0");
+@@ -273,7 +273,7 @@ qurt_atomic_change_bit(unsigned int *target, unsigned int bit)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = togglebit(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*wtarget)
+         : "r" (wtarget),"r" (sbit)
+         : "p0");
+@@ -289,7 +289,7 @@ qurt_atomic_add(unsigned int *target, unsigned int v)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -304,7 +304,7 @@ qurt_atomic_add_return(unsigned int *target, unsigned int v)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -321,7 +321,7 @@ qurt_atomic_sub(unsigned int *target, unsigned int v)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = sub(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -336,7 +336,7 @@ qurt_atomic_sub_return(unsigned int *target, unsigned int v)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = sub(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -353,7 +353,7 @@ qurt_atomic_inc(unsigned int *target)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = add(%0, #1)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target)
+         : "p0");
+@@ -368,7 +368,7 @@ qurt_atomic_inc_return(unsigned int *target)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = add(%0, #1)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target)
+         : "p0");
+@@ -385,7 +385,7 @@ qurt_atomic_dec(unsigned int *target)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = add(%0, #-1)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target)
+         : "p0");
+@@ -400,7 +400,7 @@ qurt_atomic_dec_return(unsigned int *target)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = add(%0, #-1)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target)
+         : "p0");
+@@ -420,9 +420,9 @@ qurt_atomic_compare_and_set(unsigned int* target,
+     __asm__ __volatile__(
+         "1:     %0 = memw_locked(%2)\n"
+         "       p0 = cmp.eq(%0, %3)\n"
+-        "       if !p0 jump 2f\n"
++        "       if (!p0) jump 2f\n"
+         "       memw_locked(%2, p0) = %4\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         "2:\n"
+         : "=&r" (current_val),"+m" (*target)
+         : "r" (target), "r" (old_val), "r" (new_val)
+@@ -484,7 +484,7 @@ qurt_atomic64_set(unsigned long long* target, unsigned long long value)
+     __asm__ __volatile__(
+         "1:     %0 = memd_locked(%2)\n"
+         "       memd_locked(%2, p0) = %3\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (tmp),"+m" (*target)
+         : "r" (target), "r" (value)
+         : "p0");
+@@ -501,7 +501,7 @@ qurt_atomic64_and(unsigned long long* target, unsigned long long mask)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = and(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target),"r" (mask)
+         : "p0");
+@@ -516,7 +516,7 @@ qurt_atomic64_and_return(unsigned long long* target, unsigned long long mask)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = and(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -533,7 +533,7 @@ qurt_atomic64_or(unsigned long long* target, unsigned long long mask)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = or(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -548,7 +548,7 @@ qurt_atomic64_or_return(unsigned long long* target, unsigned long long mask)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = or(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -565,7 +565,7 @@ qurt_atomic64_xor(unsigned long long* target, unsigned long long mask)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = xor(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -580,7 +580,7 @@ qurt_atomic64_xor_return(unsigned long long* target, unsigned long long mask)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = xor(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (mask)
+         : "p0");
+@@ -605,7 +605,7 @@ qurt_atomic64_set_bit(unsigned long long *target, unsigned int bit)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = setbit(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*wtarget)
+         : "r" (wtarget), "r" (sbit)
+         : "p0");
+@@ -625,7 +625,7 @@ qurt_atomic64_clear_bit(unsigned long long *target, unsigned int bit)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = clrbit(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*wtarget)
+         : "r" (wtarget), "r" (sbit)
+         : "p0");
+@@ -645,7 +645,7 @@ qurt_atomic64_change_bit(unsigned long long *target, unsigned int bit)
+         "1:     %0 = memw_locked(%2)\n"
+         "       %0 = togglebit(%0, %3)\n"
+         "       memw_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*wtarget)
+         : "r" (wtarget),"r" (sbit)
+         : "p0");
+@@ -661,7 +661,7 @@ qurt_atomic64_add(unsigned long long *target, unsigned long long v)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -676,7 +676,7 @@ qurt_atomic64_add_return(unsigned long long *target, unsigned long long v)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -693,7 +693,7 @@ qurt_atomic64_sub(unsigned long long *target, unsigned long long v)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = sub(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -708,7 +708,7 @@ qurt_atomic64_sub_return(unsigned long long *target, unsigned long long v)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = sub(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target), "r" (v)
+         : "p0");
+@@ -726,7 +726,7 @@ qurt_atomic64_inc(unsigned long long *target)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target),"r" (inc)
+         : "p0");
+@@ -742,7 +742,7 @@ qurt_atomic64_inc_return(unsigned long long *target)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target),"r" (inc)
+         : "p0");
+@@ -760,7 +760,7 @@ qurt_atomic64_dec(unsigned long long *target)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target),"r" (minus1)
+         : "p0");
+@@ -776,7 +776,7 @@ qurt_atomic64_dec_return(unsigned long long *target)
+         "1:     %0 = memd_locked(%2)\n"
+         "       %0 = add(%0, %3)\n"
+         "       memd_locked(%2, p0) = %0\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         : "=&r" (result),"+m" (*target)
+         : "r" (target),"r" (minus1)
+         : "p0");
+@@ -796,9 +796,9 @@ qurt_atomic64_compare_and_set(unsigned long long *target,
+     __asm__ __volatile__(
+         "1:     %0 = memd_locked(%2)\n"
+         "       p0 = cmp.eq(%0, %3)\n"
+-        "       if !p0 jump 2f\n"
++        "       if (!p0) jump 2f\n"
+         "       memd_locked(%2, p0) = %4\n"
+-        "       if !p0 jump 1b\n"
++        "       if (!p0) jump 1b\n"
+         "2:\n"
+         : "=&r" (current_val),"+m" (*target)
+         : "r" (target), "r" (old_val), "r" (new_val)
+diff --git a/libs/qurt/src/qurt_lifo.S b/libs/qurt/src/qurt_lifo.S
+index 4fd93c2..ddd6dd2 100644
+--- a/libs/qurt/src/qurt_lifo.S
++++ b/libs/qurt/src/qurt_lifo.S
+@@ -13,13 +13,13 @@ qurt_lifo_pop:
+ 	r2 = memw_locked(r0)
+ 	{
+ 		p0 = cmp.eq(r2,#0)
+-		if p0.new jump:nt 1f 
+-		if !p0.new r1 = memw( r2 ) 
++		if (p0.new) jump:nt 1f
++		if (!p0.new) r1 = memw( r2 )
+ 	}
+ 	memw_locked(r0,p0) = r1
+ 	{
+-		if p0 jumpr r31
+-		if p0 r0 = r2
++		if (p0) jumpr r31
++		if (p0) r0 = r2
+ 	}
+ 	jump qurt_lifo_pop
+ 1:

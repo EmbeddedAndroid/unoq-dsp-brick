@@ -1,0 +1,113 @@
+From e538e2cf6f5b23b25b8e4fd8ed8d7fbb82daed2c Mon Sep 17 00:00:00 2001
+From: Tyler Baker <tyler.baker@oss.qualcomm.com>
+Date: Tue, 22 Dec 2026 08:04:16 +0000
+Subject: [PATCH] vmfuncs: check for a pending interrupt before vmwait sleeps
+
+H2K_vmtrap_wait only goes by the VMWORK bit. Posting an interrupt to a
+running vCPU sets the bit and sends an IPI. If the guest disables its
+interrupts before the IPI lands, H2K_vm_do_work_withlock clears the bit
+and leaves the interrupt pending. The next vmwait sees no work and
+sleeps until something else is posted.
+
+Guests that enable interrupts before they wait do not hit this, because
+H2K_enable_guest_interrupts checks again. Zephyr waits with interrupts
+disabled and hangs.
+
+Ask the interrupt controller when there is no work.
+
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+---
+ kernel/vm/vmfuncs/test/test.c     | 27 ++++++++++++++++++++++++++-
+ kernel/vm/vmfuncs/vmfuncs.ref.c   |  3 +++
+ kernel/vm/vmfuncs/vmfuncs.v4opt.S |  7 +++++++
+ 3 files changed, 36 insertions(+), 1 deletion(-)
+
+diff --git a/kernel/vm/vmfuncs/test/test.c b/kernel/vm/vmfuncs/test/test.c
+index d70a7d3..4d01201 100644
+--- a/kernel/vm/vmfuncs/test/test.c
++++ b/kernel/vm/vmfuncs/test/test.c
+@@ -84,6 +84,8 @@ void H2K_dosched(H2K_thread_context *me, u32_t hthread)
+ 	if (me != &a) FAIL("wrong context");
+ 	if (hthread != me->hthread) FAIL("wrong hthread arg");
+ 	TH_expected_dosched = 0;
++	if (!IS_BKL_LOCKED()) FAIL("dosched: no k0lock");
++	H2K_mutex_unlock_k0();
+ 	longjmp(env,1);
+ }
+ 
+@@ -108,10 +110,20 @@ u32_t H2K_vm_do_work_withlock(H2K_thread_context *me)
+ 	if (!TH_expected_work) FAIL("Didn't expect work");
+ 	TH_expected_work = 0;
+ 	if (!IS_BKL_LOCKED()) FAIL("no k0lock");
+-	H2K_mutex_unlock_k0();
+ 	return TH_work_ret;
+ }
+ 
++u32_t TH_expected_check = 0;
++s32_t TH_check_ret = 0;
++s32_t H2K_vm_check_interrupts(H2K_thread_context *me)
++{
++	if (!TH_expected_check) FAIL("Didn't expect interrupt check");
++	if (me != &a) FAIL("check: wrong context");
++	TH_expected_check = 0;
++	if (!IS_BKL_LOCKED()) FAIL("check: no k0lock");
++	return TH_check_ret;
++}
++
+ int main()
+ {
+ 	__asm__ __volatile(GLOBAL_REG_STR " = %0 " : : "r"(&H2K_kg));
+@@ -242,8 +254,21 @@ int main()
+ 	if (TH_expected_work != 0) FAIL("no work call");
+ 	if (a.r00 != 1) FAIL("didn't return intno");
+ 
++	/* No work, but an interrupt is pending */
++	TH_expected_work = 1;
++	TH_work_ret = -1;
++	TH_expected_check = 1;
++	TH_check_ret = 3;
++	a.r00 = 0;
++	H2K_vmtrap_wait(&a);
++	if (TH_expected_check != 0) FAIL("no interrupt check");
++	if (a.r00 != 3) FAIL("didn't return pending intno");
++	if (IS_BKL_LOCKED()) FAIL("k0lock held");
++
+ 	TH_expected_work = 1;
+ 	TH_work_ret = -1;
++	TH_expected_check = 1;
++	TH_check_ret = -1;
+ 	a.r00 = -1;
+ 	a.vmblock = &av;
+ 	av.waiting_cpus = 0;
+diff --git a/kernel/vm/vmfuncs/vmfuncs.ref.c b/kernel/vm/vmfuncs/vmfuncs.ref.c
+index 520017f..ff2cb33 100644
+--- a/kernel/vm/vmfuncs/vmfuncs.ref.c
++++ b/kernel/vm/vmfuncs/vmfuncs.ref.c
+@@ -113,6 +113,9 @@ void H2K_vmtrap_wait(H2K_thread_context *me)
+ 
+ 	BKL_LOCK();
+ 	intno = H2K_vm_do_work_withlock(me);
++	/* VMWORK may be clear with an interrupt pending: H2K_vm_ipi_do clears it
++	 * and leaves the interrupt if the guest has interrupts disabled */
++	if (intno == -1) intno = H2K_vm_check_interrupts(me);
+ 
+ 	if (intno == -1) {
+ 		/* nothing pending; wait  */
+diff --git a/kernel/vm/vmfuncs/vmfuncs.v4opt.S b/kernel/vm/vmfuncs/vmfuncs.v4opt.S
+index f794233..c3fede6 100644
+--- a/kernel/vm/vmfuncs/vmfuncs.v4opt.S
++++ b/kernel/vm/vmfuncs/vmfuncs.v4opt.S
+@@ -166,6 +166,13 @@ FUNC_START H2K_vmtrap_wait .text.vm.funcs .falign
+ 		RET_MESAV = combine(r31,ME)
+ 		call H2K_vm_do_work_withlock
+ 	}
++	{
++		p0 = cmp.eq(r0,#-1)
++		if (!p0.new) jump:nt 9f
++		if (p0.new) r0 = MESAV
++	}
++	// VMWORK may be clear with an interrupt pending, see vmfuncs.ref.c
++	call H2K_vm_check_interrupts
+ 	{
+ 		p0 = cmp.eq(r0,#-1)
+ 		if (!p0.new) jump:nt 9f

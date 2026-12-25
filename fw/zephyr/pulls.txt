@@ -1,0 +1,8 @@
+# The open pull requests of Zephyr that the firmware needs, on top of the commit of main in setup.sh.
+# The patches here are the commits of the pull requests as they were at that head, unchanged, with their authors.
+# So a pull request that changes or goes away does not change the firmware. When one is merged: delete its patches and its line here, and take a
+# newer main in setup.sh. When it has changed: take the new head, and test again.
+#
+# number  head                                      author       title
+130588    b64822507d2795205d4868da518bbca616edcf9b  Dhruv Menon  drivers: hwspinlock: add Qualcomm TCSR hardware spinlock driver
+130623    1841afa6f957c39bacdae2d8499bad76a8e0a2a9  Dhruv Menon  drivers: mbox: qcom: add Qualcomm QDSP6SS IPC doorbell driver

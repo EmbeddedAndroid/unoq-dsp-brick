@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tyler Baker <tyler.baker@oss.qualcomm.com>
+Date: Wed, 23 Dec 2026 03:19:31 +0000
+Subject: [PATCH 6/6] makefile: add a target without booter
+
+booter needs a C library for the DSP. The kernel and the guest libraries
+do not, and loadlinux only needs these.
+
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+---
+ makefile | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/makefile b/makefile
+index 4c6de4f..0145a61 100644
+--- a/makefile
++++ b/makefile
+@@ -25,8 +25,8 @@ tab := $(shell printf '\011')
+ all:
+ 	$(MAKE) $(JFLAG) build
+ 
+-.PHONY: build
+-build:
++.PHONY: build lib
++lib:
+ ifeq ($(USE_PKW),1)
+ 	@echo PKW_VERSIONS $(PKW_VERSIONS)
+ 	pkw --which $(CC)
+@@ -34,6 +34,8 @@ endif
+ 	$(MAKE) $(JFLAG) -C kernel ARCHV=$(ARCHV) install && \
+ 	$(MAKE) $(JFLAG) -C libs ARCHV=$(ARCHV) install && \
+ 	$(MAKE) $(JFLAG) -C stake ARCHV=$(ARCHV) install
++
++build: lib
+ 	$(MAKE) $(JFLAG) -C booter ARCHV=$(ARCHV) install
+ 	cp scripts/Makefile.inc.config $(INSTALLPATH)/scripts
+ 	cp scripts/Makefile.inc.opensource $(INSTALLPATH)/scripts

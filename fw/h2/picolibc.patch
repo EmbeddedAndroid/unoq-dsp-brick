@@ -1,0 +1,163 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kushal Pal <kushpal@qti.qualcomm.com>
+Date: Fri, 17 Apr 2026 18:47:43 +0530
+Subject: [PATCH 4/6] libs: build with the headers of picolibc
+
+Signed-off-by: Kushal Pal <kushpal@qti.qualcomm.com>
+[Tyler: the C sources of 3b01f706c064 "Build H2 with Picolibc", and of
+ "h2: angel: build against picolibc" by Brian Cain from
+ qualcomm/toolchain_for_hexagon 8748b1ae9431]
+Signed-off-by: Tyler Baker <tyler.baker@oss.qualcomm.com>
+---
+ libs/h2_compat/alloc/h2_alloc.ref.c   | 3 +++
+ libs/h2_compat/coproc/h2_coproc.ref.c | 8 ++++----
+ libs/h2_compat/prof/h2_prof.ref.c     | 2 +-
+ libs/qurt/src/qurt_fd.c               | 1 +
+ libs/syscall/angel/include/angel.h    | 2 +-
+ libs/syscall/angel/src/allsyscalls.h  | 3 ++-
+ libs/syscall/angel/src/open.c         | 2 --
+ libs/syscall/angel/src/sys_closedir.c | 2 ++
+ libs/syscall/angel/src/sys_mmap.c     | 6 ++++++
+ libs/syscall/angel/src/sys_readdir.c  | 2 ++
+ 10 files changed, 21 insertions(+), 10 deletions(-)
+
+diff --git a/libs/h2_compat/alloc/h2_alloc.ref.c b/libs/h2_compat/alloc/h2_alloc.ref.c
+index 66ce0b7..b639fec 100644
+--- a/libs/h2_compat/alloc/h2_alloc.ref.c
++++ b/libs/h2_compat/alloc/h2_alloc.ref.c
+@@ -6,6 +6,9 @@
+ #include <h2_alloc.h>
+ #include <h2_plainmutex.h>
+ #include <stdlib.h>
++#if defined(__has_include) && __has_include(<picolibc.h>)
++#include <malloc.h>
++#endif
+ 
+ /*
+  * h2_alloc.c
+diff --git a/libs/h2_compat/coproc/h2_coproc.ref.c b/libs/h2_compat/coproc/h2_coproc.ref.c
+index e7f0b29..28af11e 100644
+--- a/libs/h2_compat/coproc/h2_coproc.ref.c
++++ b/libs/h2_compat/coproc/h2_coproc.ref.c
+@@ -9,10 +9,10 @@
+ /* Number of context bits in a unit's context mask (one unsigned int). */
+ #define COPROC_BITS_PER_UNIT (sizeof(unsigned int) * 8)
+ 
+-static unsigned int *configs[CFG_TYPE_MAX][CFG_SUBTYPE_MAX] = {NULL};
+-static unsigned int nunits[CFG_TYPE_MAX][CFG_SUBTYPE_MAX] = {0};
+-static unsigned int *counts[CFG_TYPE_MAX][CFG_SUBTYPE_MAX][CFG_MAX] = {NULL};
+-static unsigned char *bitpos[CFG_TYPE_MAX][CFG_SUBTYPE_MAX][CFG_MAX] = {NULL};
++static unsigned int *configs[CFG_TYPE_MAX][CFG_SUBTYPE_MAX] = {{NULL}};
++static unsigned int nunits[CFG_TYPE_MAX][CFG_SUBTYPE_MAX] = {{0}};
++static unsigned int *counts[CFG_TYPE_MAX][CFG_SUBTYPE_MAX][CFG_MAX] = {{{NULL}}};
++static unsigned char *bitpos[CFG_TYPE_MAX][CFG_SUBTYPE_MAX][CFG_MAX] = {{{NULL}}};
+ static unsigned int oldstyle = 0;
+ static unsigned int init_done = 0;
+ 
+diff --git a/libs/h2_compat/prof/h2_prof.ref.c b/libs/h2_compat/prof/h2_prof.ref.c
+index 8acf8ab..6dc8220 100644
+--- a/libs/h2_compat/prof/h2_prof.ref.c
++++ b/libs/h2_compat/prof/h2_prof.ref.c
+@@ -12,7 +12,7 @@ unsigned int h2_prof_sample(unsigned long long int **res) {
+ 	unsigned int hthreads_mask;
+ 
+ 	if (NULL == (*res = (unsigned long long int *)h2_malloc(sizeof(unsigned long long int) * 6))) {
+-		return NULL;
++		return 0;
+ 	}
+ 
+ 	asm volatile
+diff --git a/libs/qurt/src/qurt_fd.c b/libs/qurt/src/qurt_fd.c
+index ccd685a..880a493 100644
+--- a/libs/qurt/src/qurt_fd.c
++++ b/libs/qurt/src/qurt_fd.c
+@@ -5,6 +5,7 @@
+ 
+ #include <qurt_lifo.h>
+ #include <qurt_fd.h>
++#include <stdint.h>
+ 
+ /* EJP: the best thing about this file is that most of the things are commented out. */
+ 
+diff --git a/libs/syscall/angel/include/angel.h b/libs/syscall/angel/include/angel.h
+--- a/libs/syscall/angel/include/angel.h
++++ b/libs/syscall/angel/include/angel.h
+@@ -94,7 +94,7 @@ typedef struct dirent_internal
+ }dirent_internal;
+ 
+ 
+-#ifndef __PICOLIBC__
++#if !defined(__has_include) || !__has_include(<picolibc.h>)
+ typedef dirent_internal dirent;
+ #else
+ 
+diff --git a/libs/syscall/angel/src/allsyscalls.h b/libs/syscall/angel/src/allsyscalls.h
+index 0442f22..28f6993 100644
+--- a/libs/syscall/angel/src/allsyscalls.h
++++ b/libs/syscall/angel/src/allsyscalls.h
+@@ -6,8 +6,9 @@
+ #ifndef H2_ALLSYSCALLS_H
+ #define H2_ALLSYSCALLS_H 1
+ #include <angel.h>
+-#include <string.h>
++#include <stdint.h>
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #define ALIGN32_DOWN(X) ((X) & -32)
+ #define ALIGN32_UP(X) (((X) + 31) & -32)
+diff --git a/libs/syscall/angel/src/open.c b/libs/syscall/angel/src/open.c
+index 9e51735..9b66f7b 100644
+--- a/libs/syscall/angel/src/open.c
++++ b/libs/syscall/angel/src/open.c
+@@ -106,5 +106,3 @@ sys_call_ret_t sys_open_internal(const char *name, t_mode_t mode)
+ fd_t sys_open(const char *name, t_mode_t mode) {
+ 	return sys_open_internal(name, mode).ret_value;
+ }
+-
+-_STD_END
+diff --git a/libs/syscall/angel/src/sys_closedir.c b/libs/syscall/angel/src/sys_closedir.c
+index 8368e78..9f687df 100644
+--- a/libs/syscall/angel/src/sys_closedir.c
++++ b/libs/syscall/angel/src/sys_closedir.c
+@@ -3,6 +3,8 @@
+  * SPDX-License-Identifier: BSD-3-Clause-Clear
+  */
+ 
++#include <stdint.h>
++
+ #include "allsyscalls.h"
+ 
+ sys_call_ret_t sys_closedir_internal(int dir) {
+diff --git a/libs/syscall/angel/src/sys_mmap.c b/libs/syscall/angel/src/sys_mmap.c
+index 0e31121..8bda42a 100644
+--- a/libs/syscall/angel/src/sys_mmap.c
++++ b/libs/syscall/angel/src/sys_mmap.c
+@@ -4,8 +4,14 @@
+  */
+ 
+ #include "allsyscalls.h"
++#if defined(__has_include) && __has_include(<picolibc.h>)
++#include <malloc.h>
++#endif
+ #include <sys/mman.h>
+ 
++#ifndef MAP_ANON
++#define MAP_ANON MAP_ANONYMOUS
++#endif
+ #ifndef MAP_ANONYMOUS
+ #define MAP_ANONYMOUS MAP_ANON
+ #endif
+diff --git a/libs/syscall/angel/src/sys_readdir.c b/libs/syscall/angel/src/sys_readdir.c
+index c053c75..48b11b3 100644
+--- a/libs/syscall/angel/src/sys_readdir.c
++++ b/libs/syscall/angel/src/sys_readdir.c
+@@ -3,6 +3,8 @@
+  * SPDX-License-Identifier: BSD-3-Clause-Clear
+  */
+ 
++#include <stdint.h>
++
+ #include "allsyscalls.h"
+ 
+ sys_call_ret_t sys_readdir_internal(int dir, dirent_internal *dptr) {

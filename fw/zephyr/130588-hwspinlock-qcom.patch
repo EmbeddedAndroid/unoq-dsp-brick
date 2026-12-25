@@ -1,0 +1,244 @@
+From b64822507d2795205d4868da518bbca616edcf9b Mon Sep 17 00:00:00 2001
+From: Dhruv Menon <dhrumeno@qti.qualcomm.com>
+Date: Wed, 23 Dec 2026 05:39:40 +0530
+Subject: [PATCH] drivers: hwspinlock: add Qualcomm TCSR hardware spinlock
+ driver
+
+Add a driver for the hardware spinlocks that the Qualcomm TCSR mutex
+block shares between the processors of the SoC. Each lock is one
+register: write the processor ID to take it, read it back to check
+ownership, write 0 to release it. The processor ID and the register
+stride come from devicetree. Unlock only releases a lock this
+processor owns.
+
+The compatible keeps the hardware block name, qcom,tcsr-mutex.
+
+Cover the Qualcomm drivers in the Qualcomm platforms area.
+
+Signed-off-by: Dhruv Menon <dhrumeno@qti.qualcomm.com>
+---
+ MAINTAINERS.yml                              |   1 +
+ drivers/hwspinlock/CMakeLists.txt            |   1 +
+ drivers/hwspinlock/Kconfig                   |   1 +
+ drivers/hwspinlock/Kconfig.qcom              |  10 ++
+ drivers/hwspinlock/hwspinlock_qcom.c         | 110 +++++++++++++++++++
+ dts/bindings/hwspinlock/qcom,tcsr-mutex.yaml |  43 ++++++++
+ 6 files changed, 166 insertions(+)
+ create mode 100644 drivers/hwspinlock/Kconfig.qcom
+ create mode 100644 drivers/hwspinlock/hwspinlock_qcom.c
+ create mode 100644 dts/bindings/hwspinlock/qcom,tcsr-mutex.yaml
+
+diff --git a/MAINTAINERS.yml b/MAINTAINERS.yml
+index 13bb0cd86d9a14585c5c86e5b75c244f0e1120e0..12a7d89b7d4791143ba0030f17c0ba5666fd1b99 100644
+--- a/MAINTAINERS.yml
++++ b/MAINTAINERS.yml
+@@ -5798,6 +5798,7 @@ Qualcomm Platforms:
+     - dkalowsk
+   files:
+     - boards/qcom/
++    - drivers/*/*qcom*
+     - dts/bindings/*/qcom,*
+   labels:
+     - "platform: Qualcomm"
+diff --git a/drivers/hwspinlock/CMakeLists.txt b/drivers/hwspinlock/CMakeLists.txt
+index d8c7e19636f7621f72d34ab680e3214b0d8827f1..c9e68c8839ad8566f6b4b7cdbea8904e7205d4b9 100644
+--- a/drivers/hwspinlock/CMakeLists.txt
++++ b/drivers/hwspinlock/CMakeLists.txt
+@@ -6,3 +6,4 @@ zephyr_library_sources_ifdef(CONFIG_SQN_HWSPINLOCK sqn_hwspinlock.c)
+ zephyr_library_sources_ifdef(CONFIG_HWSPINLOCK_NXP_SEMA42 hwspinlock_nxp_sema42.c)
+ zephyr_library_sources_ifdef(CONFIG_HWSPINLOCK_TEST hwspinlock_test.c)
+ zephyr_library_sources_ifdef(CONFIG_HWSPINLOCK_K3 hwspinlock_k3.c)
++zephyr_library_sources_ifdef(CONFIG_HWSPINLOCK_QCOM hwspinlock_qcom.c)
+diff --git a/drivers/hwspinlock/Kconfig b/drivers/hwspinlock/Kconfig
+index d67dab74f6ac4ef0693c51cbf20b1b5cc07b6a77..22b5e674c19e78254abebdb230a9844675a0b5df 100644
+--- a/drivers/hwspinlock/Kconfig
++++ b/drivers/hwspinlock/Kconfig
+@@ -23,6 +23,7 @@ config HWSPINLOCK_INIT_PRIORITY
+ # zephyr-keep-sorted-start
+ source "drivers/hwspinlock/Kconfig.k3"
+ source "drivers/hwspinlock/Kconfig.nxp_sema42"
++source "drivers/hwspinlock/Kconfig.qcom"
+ source "drivers/hwspinlock/Kconfig.sqn"
+ source "drivers/hwspinlock/Kconfig.test"
+ # zephyr-keep-sorted-stop
+diff --git a/drivers/hwspinlock/Kconfig.qcom b/drivers/hwspinlock/Kconfig.qcom
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bf5459a7e576d32be18cc24c3cc04c4463199f6
+--- /dev/null
++++ b/drivers/hwspinlock/Kconfig.qcom
+@@ -0,0 +1,10 @@
++# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++# SPDX-License-Identifier: Apache-2.0
++
++config HWSPINLOCK_QCOM
++	bool "Qualcomm TCSR hardware spinlock"
++	default y
++	depends on DT_HAS_QCOM_TCSR_MUTEX_ENABLED
++	help
++	  Hardware spinlocks provided by the Qualcomm TCSR mutex block and
++	  shared with the other processors of the SoC.
+diff --git a/drivers/hwspinlock/hwspinlock_qcom.c b/drivers/hwspinlock/hwspinlock_qcom.c
+new file mode 100644
+index 0000000000000000000000000000000000000000..d29b8630de7309d4d7cd4369f943ba136bf91b61
+--- /dev/null
++++ b/drivers/hwspinlock/hwspinlock_qcom.c
+@@ -0,0 +1,110 @@
++/*
++ * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++/*
++ * Qualcomm hardware spinlocks, provided by the TCSR mutex block and shared
++ * with the other processors of the SoC. Each lock is a single register. To
++ * take a lock, a processor writes its own ID and reads the register back. If
++ * it reads its own ID, it owns the lock. Writing 0 releases it.
++ */
++
++#define DT_DRV_COMPAT qcom_tcsr_mutex
++
++#include <zephyr/kernel.h>
++#include <zephyr/device.h>
++#include <zephyr/drivers/hwspinlock.h>
++#include <zephyr/sys/device_mmio.h>
++#include <zephyr/sys/sys_io.h>
++#include <zephyr/logging/log.h>
++
++LOG_MODULE_REGISTER(hwspinlock_qcom, CONFIG_HWSPINLOCK_LOG_LEVEL);
++
++/* Lock register value when no processor holds the lock */
++#define HWSPINLOCK_QCOM_FREE 0U
++
++struct hwspinlock_qcom_config {
++	struct hwspinlock_driver_config common;
++	DEVICE_MMIO_NAMED_ROM(base);
++	uint32_t stride;
++	uint32_t proc_id;
++};
++
++struct hwspinlock_qcom_data {
++	DEVICE_MMIO_NAMED_RAM(base);
++};
++
++/* The DEVICE_MMIO_NAMED_* macros expect these two */
++#define DEV_CFG(dev)  ((const struct hwspinlock_qcom_config *)(dev)->config)
++#define DEV_DATA(dev) ((struct hwspinlock_qcom_data *)(dev)->data)
++
++static mm_reg_t hwspinlock_qcom_reg(const struct device *dev, uint32_t id)
++{
++	const struct hwspinlock_qcom_config *cfg = dev->config;
++
++	return DEVICE_MMIO_NAMED_GET(dev, base) + id * cfg->stride;
++}
++
++static int hwspinlock_qcom_trylock(const struct device *dev, uint32_t id)
++{
++	const struct hwspinlock_qcom_config *cfg = dev->config;
++	mm_reg_t reg = hwspinlock_qcom_reg(dev, id);
++
++	sys_write32(cfg->proc_id, reg);
++
++	return sys_read32(reg) == cfg->proc_id ? 0 : -EBUSY;
++}
++
++static void hwspinlock_qcom_lock(const struct device *dev, uint32_t id)
++{
++	while (hwspinlock_qcom_trylock(dev, id) != 0) {
++		arch_spin_relax();
++	}
++}
++
++static void hwspinlock_qcom_unlock(const struct device *dev, uint32_t id)
++{
++	const struct hwspinlock_qcom_config *cfg = dev->config;
++	mm_reg_t reg = hwspinlock_qcom_reg(dev, id);
++	uint32_t owner = sys_read32(reg);
++
++	/* Never release a lock another processor holds */
++	if (owner != cfg->proc_id) {
++		LOG_ERR("lock %u held by %u, not %u", id, owner, cfg->proc_id);
++		return;
++	}
++
++	sys_write32(HWSPINLOCK_QCOM_FREE, reg);
++}
++
++static int hwspinlock_qcom_init(const struct device *dev)
++{
++	DEVICE_MMIO_NAMED_MAP(dev, base, K_MEM_CACHE_NONE);
++
++	return 0;
++}
++
++static DEVICE_API(hwspinlock, hwspinlock_qcom_api) = {
++	.trylock = hwspinlock_qcom_trylock,
++	.lock = hwspinlock_qcom_lock,
++	.unlock = hwspinlock_qcom_unlock,
++};
++
++#define HWSPINLOCK_QCOM_INIT(n)                                                                    \
++	BUILD_ASSERT(DT_INST_PROP(n, num_locks) * DT_INST_PROP(n, stride) <= DT_INST_REG_SIZE(n)); \
++	BUILD_ASSERT(DT_INST_PROP(n, proc_id) != HWSPINLOCK_QCOM_FREE);                            \
++	HWSPINLOCK_SPINLOCK_ARRAY_DT_INST_DEFINE(n);                                               \
++	static struct hwspinlock_qcom_data hwspinlock_qcom_data_##n;                               \
++	static const struct hwspinlock_qcom_config hwspinlock_qcom_config_##n = {                  \
++		.common = HWSPINLOCK_COMMON_CONFIG_FROM_DT_INST(n),                                \
++		DEVICE_MMIO_NAMED_ROM_INIT(base, DT_DRV_INST(n)),                                  \
++		.stride = DT_INST_PROP(n, stride),                                                 \
++		.proc_id = DT_INST_PROP(n, proc_id),                                               \
++	};                                                                                         \
++	DEVICE_DT_INST_DEFINE(n, hwspinlock_qcom_init, NULL, &hwspinlock_qcom_data_##n,            \
++			      &hwspinlock_qcom_config_##n, PRE_KERNEL_1,                           \
++			      CONFIG_HWSPINLOCK_INIT_PRIORITY, &hwspinlock_qcom_api);
++
++DT_INST_FOREACH_STATUS_OKAY(HWSPINLOCK_QCOM_INIT)
+diff --git a/dts/bindings/hwspinlock/qcom,tcsr-mutex.yaml b/dts/bindings/hwspinlock/qcom,tcsr-mutex.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..913037bc609868ef9e1d2ab0a86513a270fd61c5
+--- /dev/null
++++ b/dts/bindings/hwspinlock/qcom,tcsr-mutex.yaml
+@@ -0,0 +1,43 @@
++# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
++# SPDX-License-Identifier: Apache-2.0
++
++description: |
++  Qualcomm hardware spinlocks, provided by the TCSR mutex block.
++
++  Each lock is one register. To take a lock, a processor writes proc-id to
++  it and reads it back. If it reads proc-id, it owns the lock. Writing 0
++  releases it.
++
++compatible: "qcom,tcsr-mutex"
++
++include:
++  - name: base.yaml
++  - name: hwspinlock-controller.yaml
++
++properties:
++  reg:
++    required: true
++
++  stride:
++    type: int
++    default: 0x1000
++    description: Distance in bytes between two lock registers.
++
++  proc-id:
++    type: int
++    required: true
++    description: |
++      Value this processor writes to take a lock: its SMEM host ID plus one.
++
++hwlock-cells:
++  - id
++
++examples:
++  - |
++    hwspinlock: hwlock@340000 {
++        compatible = "qcom,tcsr-mutex";
++        reg = <0x00340000 0x20000>;
++        #hwlock-cells = <1>;
++        num-locks = <32>;
++        proc-id = <3>;
++    };
