@@ -1,0 +1,3 @@
+--target=aarch64-linux-gnu -mcpu=cortex-a53 -fPIC
+-O2 -fno-finite-loops -ffreestanding -nostdlibinc -Wall
+-Xclang -cl-single-precision-constant

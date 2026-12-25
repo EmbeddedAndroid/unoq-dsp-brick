@@ -1,0 +1,5 @@
+--target=hexagon-unknown-none-elf -mv66 -G0 -fno-pic
+-O2 -fno-finite-loops -ffreestanding -nostdlibinc -Wall
+-gdwarf-4 -gline-tables-only
+-Xclang -cl-single-precision-constant
+-mllvm -disable-hexagon-amodeopt -mllvm -rdf-opt=0 -mllvm -enable-pipeliner=false
