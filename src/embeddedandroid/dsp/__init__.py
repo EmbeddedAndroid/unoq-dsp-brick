@@ -432,3 +432,12 @@ class Live:
                 if repr(e) != trouble:  # once, not with every frame
                     logger.error(f"on_frame failed: {e!r}")
                 trouble = repr(e)
+
+
+def __getattr__(name):
+    # Only apps that open the page need the web server.
+    if name == "Play":
+        from .play import Play
+
+        return Play
+    raise AttributeError(name)

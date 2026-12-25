@@ -1,0 +1,8 @@
+name: Live LEDs
+description: Change an LED pattern while it runs. Edit dsp/pattern.c, save it, and watch the LED matrix follow.
+icon: 🌀
+ports: []
+bricks:
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"

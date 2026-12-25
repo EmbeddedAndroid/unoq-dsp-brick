@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSP</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/page.css">
+<script>{ let theme; try { theme = localStorage.theme; } catch {} document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }</script>
+<script type="module" src="js/main.js"></script>
+<body>
+<svg id="ties" aria-hidden="true"></svg>
+<header>
+  <div id="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="dot" cx="8" cy="8" r="3"/><circle class="on" cx="20" cy="8" r="5.4"/><circle class="dot" cx="32" cy="8" r="3"/><circle class="dot" cx="44" cy="8" r="3"/><circle class="dot" cx="56" cy="8" r="3"/><circle class="first" cx="8" cy="20" r="5.4"/><circle class="dot" cx="20" cy="20" r="3"/><circle class="on" cx="32" cy="20" r="5.4"/><circle class="dot" cx="44" cy="20" r="3"/><circle class="dot" cx="56" cy="20" r="3"/><circle class="first" cx="8" cy="32" r="5.4"/><circle class="dot" cx="20" cy="32" r="3"/><circle class="on" cx="32" cy="32" r="5.4"/><circle class="dot" cx="44" cy="32" r="3"/><circle class="now" cx="56" cy="32" r="5.4"/><circle class="dot" cx="8" cy="44" r="3"/><circle class="dot" cx="20" cy="44" r="3"/><circle class="on" cx="32" cy="44" r="5.4"/><circle class="dot" cx="44" cy="44" r="3"/><circle class="on" cx="56" cy="44" r="5.4"/><circle class="dot" cx="8" cy="56" r="3"/><circle class="dot" cx="20" cy="56" r="3"/><circle class="dot" cx="32" cy="56" r="3"/><circle class="on" cx="44" cy="56" r="5.4"/><circle class="dot" cx="56" cy="56" r="3"/></svg><b id="app"></b></div>
+  <nav id="worlds" aria-label="Programs"></nav>
+  <button id="mute" class="glyph" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15 9.2q2 2.8 0 5.6M17.6 6.8q4 5.2 0 10.4"/><path class="no" d="M15.5 9.5l5 5m0-5l-5 5"/></svg></button>
+  <button id="theme" class="glyph" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path class="full" d="M12 4.5a7.5 7.5 0 0 1 0 15z"/></svg></button>
+</header>
+<main>
+  <section id="stage" aria-label="LED matrix on this screen">
+    <p id="sign"></p>
+    <canvas id="print"></canvas>
+    <div id="skin" tabindex="0" role="application" aria-describedby="note"></div>
+    <svg id="pulse" viewBox="-32 -32 64 64" aria-hidden="true"><circle r="13"/><circle class="wave" r="13"/><path d="M3 5a3 3 0 0 1 6 0v9.5l9.5 2.6a4 4 0 0 1 2.9 4.5L20 30H7.5L-.6 20.4a2.5 2.5 0 0 1 3.6-3.5z"/></svg>
+    <div id="captions"></div>
+    <p id="why" role="status"></p>
+  </section>
+  <section id="rail" aria-label="Speed">
+    <div id="line">
+      <canvas id="trace" aria-hidden="true"></canvas>
+      <button class="end" id="fast">Normal speed</button><button class="end" id="far"></button>
+      <div id="time" role="slider" tabindex="0" aria-label="time: how fast the program runs" aria-valuemin="1" aria-valuemax="300"><i></i><b><u>time</u> <span id="pace"></span></b></div>
+    </div>
+    <button id="seal" aria-pressed="false"><svg viewBox="0 0 64 64"><circle class="lap" cx="32" cy="32" r="28"/><circle class="used" cx="32" cy="32" r="28" pathLength="100"/></svg><span>Pause</span></button>
+  </section>
+  <aside id="voice">
+    <p id="say"></p>
+    <p id="note"></p>
+    <i id="moves" hidden></i>
+    <button id="start" class="big" hidden>Allow</button>
+    <div id="news" hidden><p id="new"></p><p id="what"></p></div>
+    <div id="slip" hidden></div>
+  </aside>
+  <div id="keys"></div>
+  <section id="code" aria-label="C code">
+    <div id="head"><p id="rulesays"></p><div id="acts">
+      <button id="whole">Show full code</button><button id="done">Done</button><button id="undo">Undo</button><button id="before" hidden>Compare</button><button id="again">Reset program</button><button id="keep">Save program</button>
+    </div></div>
+    <div id="rule"></div>
+  </section>
+  <div id="extras"></div>
+</main>
+<footer aria-label="Who does the work">
+  <div id="who"><p id="does"></p>
+    <div id="runner" role="radiogroup" aria-labelledby="runs"><span id="runs">Run on</span><button role="radio" value="dsp">DSP</button><button role="radio" value="linux">Linux</button></div></div>
+  <ul id="meters"></ul>
+</footer>
+<p id="live" aria-live="polite"></p>

@@ -195,6 +195,13 @@ class Ready(unittest.TestCase):
                     compiler.compile_c(code.replace("return n;", "return m;"))
             compiler.compile_c.cache_clear()
 
+    @unittest.skipUnless(compiler.HERE == Path("/opt/unoq-dsp"), "needs the image")
+    def test_the_demos_are_there(self):
+        for file in (*ROOT.glob("src/embeddedandroid/dsp/demos/*.c"), *ROOT.glob("src/embeddedandroid/dsp/demos/decks/*.c"), *ROOT.glob("src/embeddedandroid/dsp/worlds/*.c")):
+            with self.subTest(file.name):
+                self.assertTrue(compiler.ready_file(file.read_text(), False).exists())
+
+
 class Gap(unittest.TestCase):
     def test_two_words(self):
         self.assertEqual(compiler._gap("up left", 3), "A sign is missing between 'up' and 'left', like + or *.")
