@@ -43,7 +43,7 @@ COPY fw/app/include/mod /opt/unoq-dsp/include
 RUN cd /opt/unoq-dsp/include && clang-19 @../cflags -g0 -isystem . -c *.c \
     && mkdir linux && cd linux && clang-19 @../../cflags-linux -isystem .. -c ../*.c
 # The programs of the demos too: the largest takes 6 seconds on a busy board. A program with one other letter in it is compiled on the board.
-COPY src/embeddedandroid/dsp/worlds/*.c /tmp/demos/
+COPY src/embeddedandroid/dsp/demos/*.c src/embeddedandroid/dsp/worlds/*.c /tmp/demos/
 RUN python3 /opt/unoq-dsp/compiler.py /tmp/demos/*.c && rm -r /tmp/demos
 COPY LICENSE fw/licenses /opt/unoq-dsp/licenses/
 # The service says at its start which build it is.

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-demo="DEMO">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DSP Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/demos.css">
+<link rel="stylesheet" href="css/DEMO.css">
+<script>{ let theme; try { theme = localStorage.theme; } catch {} document.documentElement.dataset.theme = theme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'); }</script>
+<script type="module" src="js/alone.js"></script>
+<body>
+<header>
+  <h1>DSP Studio</h1><span id="title"></span>
+  <button id="theme" class="glyph" aria-label="Switch between light and dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path class="full" d="M12 4.5a7.5 7.5 0 0 1 0 15z"/></svg></button>
+</header>
+<main id="box"></main>
+<footer><p id="does"></p></footer>
+<div id="ask" hidden><div><h2 id="asktitle"></h2><i id="moves" hidden></i><p id="asktext" aria-live="polite"></p><ol id="steps" hidden></ol><button class="pill" id="start">Allow</button></div></div>
+<p id="live" aria-live="polite"></p>

@@ -1,0 +1,9 @@
+name: Beat the Board
+description: Rock, paper, scissors against the DSP. It learns your habits, and it locks in its move before you make yours.
+icon: ✊
+ports: []
+bricks:
+  - arduino:web_ui
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"

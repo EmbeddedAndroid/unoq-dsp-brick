@@ -1,0 +1,65 @@
+@font-face { font-family: Recursive; src: url(../vendor/recursive.woff2) format('woff2'); font-weight: 300 900; font-display: block; }
+
+/* The colours, pads and lines of the mixer. Blue is only for what the DSP measures, amber for what you can move. */
+:root {
+  --paper: #0d0c0b; --plate: #050504; --lift: #191714; --ink: #ece7dd; --soft: #a59e92; --faint: #827b70; --line: #2b2824; --dot: #2c2925; --amber: #f3a93c;
+  --b1: #0b4196; --b2: #0d53bd; --b3: #1866e0; --b4: #397ef0; --b5: #609afa; --b6: #87b5ff; --b7: #b3d2ff; --n6: #857d70;
+  color-scheme: dark; --side: clamp(16px, 2.9vw, 56px);
+}
+[data-theme=light] {
+  --paper: #fcfbf8; --plate: #f3f0e8; --lift: #efebe1; --ink: #1c1a17; --soft: #5f594f; --faint: #6f695e; --line: #ddd8cc; --dot: #d3ccbd; --amber: #9a5700;
+  --b1: #80b4ed; --b2: #609ce0; --b3: #4283d0; --b4: #286ab9; --b5: #15529c; --b6: #0b3b78; --b7: #07254f; --n6: #958d7e; color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; font-variation-settings: 'MONO' var(--mono, 0); }
+html { background: var(--paper); color: var(--ink); -webkit-text-size-adjust: 100%; }
+body { font: 400 15px/1.35 Recursive, system-ui, sans-serif; min-height: 100dvh; display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+ul { list-style: none; padding: 0; } canvas { display: block; } [hidden] { display: none !important; }
+:focus { outline: none; } :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+#live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+header { flex: none; height: clamp(44px, 6vh, 56px); display: flex; align-items: center; gap: 14px; padding: 0 var(--side); }
+h1 { font-size: 19px; font-weight: 350; color: var(--soft); } #title { font-size: 19px; font-weight: 900; flex: 1; }
+.glyph { width: 44px; height: 44px; flex: none; margin-right: -10px; }
+.glyph svg { width: 24px; height: 24px; display: block; margin: auto; fill: none; stroke: var(--ink); stroke-width: 1.8; } .glyph .full { fill: var(--ink); stroke: none; }
+main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 20px); }
+footer { flex: none; min-height: clamp(38px, 5.2vh, 48px); border-top: 1px solid var(--line); padding: 8px var(--side); display: flex; align-items: center; color: var(--soft); b { color: var(--ink); font-weight: 750; } }
+h2 { font-size: clamp(16px, 1.9vh, 18px); font-weight: 750; line-height: 1.3; }
+.title { display: flex; align-items: baseline; gap: 14px; padding: 0 var(--side); line-height: clamp(26px, 4.2vh, 40px); white-space: nowrap; }
+.title .song { font-weight: 750; font-size: clamp(17px, 2.5vh, 23px); } .title .by { color: var(--soft); }
+.cols { flex: 1; min-height: 0; display: grid; padding: 0 var(--side) 8px; }
+.col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: clamp(7px, 1.1vh, 12px); }
+.pad { border-radius: 6px; background: var(--lift); font-weight: 600; position: relative; overflow: hidden; }
+.pad:hover { box-shadow: inset 0 0 0 1.5px var(--faint); }
+.pad > * { position: relative; }
+.wide2 { flex: none; width: 100%; height: clamp(44px, 6.2vh, 58px); text-align: left; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 16px; }
+.pill { height: clamp(48px, 7.4vh, 70px); min-width: min(100%, 300px); padding: 0 36px; border-radius: 40px; background: var(--ink); color: var(--paper); font-size: clamp(20px, 3vh, 28px); font-weight: 850; flex: none; }
+.fine { color: var(--soft); font-size: 14.5px; }
+#ask { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 20px; background: var(--paper); > div { max-width: 560px; display: flex; flex-direction: column; gap: 18px; } h2 { font-size: clamp(26px, 5vw, 40px); font-weight: 800; } p { font-size: 18px; color: var(--soft); }
+	ol { list-style: none; margin: 0; padding: 0; font-size: 17px; line-height: 1.3; color: var(--faint, var(--soft)); } li { padding: 5px 0 5px 1.6em; } li::before { content: '○'; display: inline-block; width: 1.6em; margin-left: -1.6em; } .done::before { content: '✓'; } .now { color: var(--ink); font-weight: 650; &::before { content: '●'; color: var(--b4); } } }
+/* A light that runs along a row of LEDs. Only transform moves, so it goes on while the page is busy */
+#moves { display: block; position: relative; overflow: hidden; width: 260px; height: 20px; background: var(--dot); &[hidden] { display: none; }
+	&::before { content: ''; position: absolute; inset: 0; width: 130px; background: linear-gradient(90deg, transparent, var(--b3), var(--b5), transparent); animation: run 1.5s linear infinite; will-change: transform; }
+	&::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 6px, var(--paper) 6.6px) 0 0 / 20px 20px; } }
+@keyframes run { from { transform: translateX(-130px); } to { transform: translateX(260px); } }
+@media (prefers-reduced-motion: reduce) { #moves::before { width: 100%; animation: glow 2s ease-in-out infinite alternate; } }
+@keyframes glow { from { opacity: .25; } to { opacity: 1; } }
+
+
+.word { font-weight: 600; text-decoration: underline 1.5px var(--faint); text-underline-offset: 6px; min-height: 44px; align-self: flex-start; } .word:hover { font-weight: 800; }
+
+@media (min-width: 861px) and (min-height: 600px) { body { height: 100dvh; } }
+
+@media (max-height: 760px) and (min-width: 861px) { .pill { height: 42px; font-size: 18px; } }
+
+@media (max-width: 860px) {
+  .title .by { display: none; }
+  .pill { width: 100%; height: 60px; font-size: 22px; }
+  h2 { font-size: 18px; } .wide2 { height: 52px; } footer { padding-block: 14px; }
+}
+/* A phone on its side: the LEDs stay, the rest goes by next to them */
+@media (max-height: 480px) and (orientation: landscape) {
+  header { height: 46px; position: sticky; top: 0; background: var(--paper); z-index: 5; }
+  .pill { height: 44px; font-size: 18px; } .wide2 { height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
