@@ -1,0 +1,25 @@
+services:
+  unoq-dsp:
+    image: ghcr.io/embeddedandroid/unoq-dsp:0.2.0
+    # Not privileged, but whoever can load firmware for the DSP can read all memory. README, "Permissions", has the reason for each line
+    user: "0"
+    cap_drop: [ALL]
+    cap_add: [SYS_RAWIO, SYS_NICE, SETUID, SETGID, KILL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    devices:
+      - /dev/mem
+    volumes:
+      - /sys:/host/sys:ro
+      - /sys/module/firmware_class/parameters:/host/sys/module/firmware_class/parameters
+      - /sys/bus/platform/drivers/qcom_q6v5_pas:/host/sys/bus/platform/drivers/qcom_q6v5_pas
+      - /sys/devices/platform/soc@0/a610000.soundwire/power:/host/sys/devices/platform/soc@0/a610000.soundwire/power
+      - /sys/devices/platform/soc@0/a740000.soundwire/power:/host/sys/devices/platform/soc@0/a740000.soundwire/power
+      - /run/unoq-dsp:/run/unoq-dsp
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

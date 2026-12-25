@@ -1,0 +1,15 @@
+id: embeddedandroid:dsp
+version: 0.2.0
+name: DSP
+description: Runs your own C code on the DSP of the UNO Q, with steady timing, and lets you change it while it runs.
+author: EmbeddedAndroid
+author_handle: EmbeddedAndroid
+brick_repo: https://github.com/EmbeddedAndroid/unoq-dsp-brick
+license: Apache-2.0
+category: miscellaneous
+min_app_cli: 0.15.0
+supported_boards: [unoq]
+variables:
+  - name: ONBOARD_SOUND
+    description: The DSP handles either the headphone output of the board or your code. With ask, the page of the App asks for permission before it uses the DSP. With off, the App uses the DSP without asking. With on, the headphone output stays active and your code does not run. Once an App has used the DSP, the headphone output stops working until you restart the board. Your screen and USB audio always keep working.
+    default_value: ask

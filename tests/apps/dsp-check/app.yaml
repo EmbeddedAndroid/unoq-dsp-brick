@@ -1,0 +1,8 @@
+name: DSP check
+description: Lab test. Runs one program on the DSP and checks its answer.
+icon: 🔎
+ports: []
+bricks:
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"
