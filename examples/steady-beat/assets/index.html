@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Steady Beat</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1b2b34; }
+  canvas { width: 100%; height: 16rem; border: 1px solid #c8d0d4; border-radius: 6px; }
+  .key { font-weight: 600; } .linux { color: #b4501e; } .dsp { color: #00797c; }
+  .key span { display: inline-block; min-width: 7ch; text-align: right; font-variant-numeric: tabular-nums; }
+  button { font: inherit; padding: .5rem 1rem; border: 1px solid #00797c; border-radius: 6px; background: #fff; color: #00585a; cursor: pointer; }
+  button[aria-pressed=true] { background: #b4501e; border-color: #b4501e; color: #fff; }
+</style>
+<h1>Steady Beat</h1>
+<p>Linux and the DSP each try to do something every millisecond. The lines show how far off the worst of the
+last 100 beats was.</p>
+<canvas id="plot" width="1400" height="512"></canvas>
+<p><span class="key linux">Linux <span id="linux"></span> µs</span> &nbsp; <span class="key dsp">DSP <span id="dsp"></span> µs</span></p>
+<button id="busy" aria-pressed="false">Stress Linux</button>
+<p id="problem"></p>
+<script>
+const history = [], N = 200, c = document.getElementById("plot"), g = c.getContext("2d");
+const colors = { linux: "#b4501e", dsp: "#00797c" };
+// 1 µs at the bottom, 100 ms at the top, ten times more with each line
+const y = us => c.height - 40 - Math.log10(Math.max(us, 1)) / 5 * (c.height - 60);
+
+function draw() {
+  g.clearRect(0, 0, c.width, c.height);
+  g.font = "22px system-ui"; g.lineWidth = 1; g.strokeStyle = "#dde3e6"; g.fillStyle = "#5b6b73";
+  [["1 µs", 1], ["10 µs", 10], ["100 µs", 100], ["1 ms", 1000], ["10 ms", 10000], ["100 ms", 100000]].forEach(([text, us]) => {
+    g.beginPath(); g.moveTo(90, y(us)); g.lineTo(c.width, y(us)); g.stroke(); g.fillText(text, 4, y(us) + 7);
+  });
+  g.lineWidth = 4;
+  for (const who of ["linux", "dsp"]) {
+    g.strokeStyle = colors[who]; g.beginPath();
+    history.forEach((h, i) => g.lineTo(90 + i * (c.width - 90) / N, y(h[who])));
+    g.stroke();
+  }
+}
+
+async function tick() {
+  try {
+    const s = await (await fetch("state")).json();
+    history.push(s); if (history.length > N) history.shift();
+    for (const who of ["linux", "dsp"]) document.getElementById(who).textContent = s[who];
+    document.getElementById("busy").setAttribute("aria-pressed", s.busy);
+    document.getElementById("busy").textContent = s.busy ? "Stop the stress test" : "Stress Linux";
+    document.getElementById("problem").textContent = "";
+    draw();
+  } catch { document.getElementById("problem").textContent = "The app does not answer."; }
+  setTimeout(tick, 100);
+}
+document.getElementById("busy").onclick = e =>
+  fetch("busy/" + (e.target.getAttribute("aria-pressed") !== "true"), { method: "POST" });
+tick();
+</script>

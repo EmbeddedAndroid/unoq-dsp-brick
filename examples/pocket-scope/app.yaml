@@ -1,0 +1,9 @@
+name: Pocket Scope
+description: Turn your UNO Q into a small oscilloscope. See the voltage at pin A0 on the LED matrix and in the browser, measured by the DSP.
+icon: 📈
+ports: []
+bricks:
+  - arduino:web_ui
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"

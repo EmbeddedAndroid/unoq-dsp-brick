@@ -1,0 +1,9 @@
+name: Steady Beat
+description: One beat every millisecond, on Linux and on the DSP. Overload Linux and see which one keeps time.
+icon: 🥁
+ports: []
+bricks:
+  - arduino:web_ui
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"

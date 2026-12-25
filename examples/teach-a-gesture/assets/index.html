@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Teach a Gesture</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #1b2b34; }
+  canvas { width: 100%; aspect-ratio: 1; border: 1px solid #c8d0d4; border-radius: 6px; touch-action: none; cursor: crosshair; }
+  #name { font: inherit; padding: .4rem; width: 10rem; }
+  #answer { font-size: 1.4rem; font-weight: 600; min-height: 2.2rem; color: #00797c; }
+</style>
+<h1>Teach a Gesture</h1>
+<p>
+  <label><input type="radio" name="mode" id="teach" checked> Teach:</label>
+  <input id="name" value="circle" aria-label="Name of the shape">
+  <label><input type="radio" name="mode" id="guess"> Guess</label>
+</p>
+<canvas id="pad" width="600" height="600"></canvas>
+<p id="answer">Draw a circle three times.</p>
+<p id="scores"></p>
+<script>
+const $ = id => document.getElementById(id), pad = $("pad"), g = pad.getContext("2d");
+let points = null;
+
+const at = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+
+pad.onpointerdown = e => {
+  pad.setPointerCapture(e.pointerId);
+  points = [at(e)];
+  g.clearRect(0, 0, 600, 600); g.beginPath(); g.moveTo(points[0][0] * 600, points[0][1] * 600);
+  g.lineWidth = 6; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#00797c";
+};
+pad.onmousedown = e => e.preventDefault();  // else Chrome drags selected text and the drawing is lost
+pad.onpointermove = e => {
+  if (!points || points.length > 3000) return;
+  points.push(at(e));
+  g.lineTo(points.at(-1)[0] * 600, points.at(-1)[1] * 600); g.stroke();
+};
+pad.onpointerup = async () => {
+  if (!points) return;  // the drag began outside
+  const drawing = { name: $("name").value, points };
+  points = null;
+  try {
+    const r = await fetch($("teach").checked ? "teach" : "guess",
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(drawing) });
+    const a = await r.json();
+    $("answer").textContent = a.text;
+    $("scores").textContent = a.scores ? "How different: " + Object.entries(a.scores).map(([n, s]) => `${n} ${s}`).join(", ") : "";
+  } catch { $("answer").textContent = "The app does not answer."; }
+};
+</script>

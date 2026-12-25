@@ -1,0 +1,9 @@
+name: Teach a Gesture
+description: Teach the DSP a shape by drawing it a few times, then draw it again and see whether it recognizes it.
+icon: ✍️
+ports: []
+bricks:
+  - arduino:web_ui
+  - embeddedandroid:dsp:
+      variables:
+        ONBOARD_SOUND: "ask"

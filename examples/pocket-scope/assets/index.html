@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Pocket Scope</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #1b2b34; }
+  canvas { width: 100%; height: 18rem; background: #10201f; border-radius: 6px; }
+  dl { display: flex; flex-wrap: wrap; gap: .5rem 2rem; } dt { color: #5b6b73; } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 6rem; }
+  select { font: inherit; padding: .3rem; }
+</style>
+<h1>Pocket Scope</h1>
+<canvas id="screen" width="1400" height="576"></canvas>
+<dl>
+  <div><dt>Frequency</dt><dd id="hertz"></dd></div>
+  <div><dt>Lowest</dt><dd id="low"></dd></div>
+  <div><dt>Highest</dt><dd id="high"></dd></div>
+  <div><dt>Average</dt><dd id="mean"></dd></div>
+  <div><dt>Whole width</dt><dd id="width"></dd></div>
+</dl>
+<label>Time between two samples
+  <select id="speed"><option value="100" selected>shortest<option value="500">0.5 ms<option value="2000">2 ms<option value="10000">10 ms</select>
+</label>
+<p>Pin A0, 0 to 3.3 V. Connect pin 9 to A0 to see a test signal. <span id="problem"></span></p>
+<script>
+const $ = id => document.getElementById(id), c = $("screen"), g = c.getContext("2d");
+const y = v => c.height - 12 - v / 255 * (c.height - 24);
+
+async function tick() {
+  try {
+    const s = await (await fetch("screen")).json();
+    $("problem").textContent = "";
+    if (s.samples) {
+      const shown = s.samples.slice(s.start), all = s.samples.length;
+      g.clearRect(0, 0, c.width, c.height);
+      g.strokeStyle = "#2b4644"; g.lineWidth = 1; g.beginPath();
+      for (let i = 1; i < 10; i++) { g.moveTo(i * c.width / 10, 0); g.lineTo(i * c.width / 10, c.height); }
+      for (let v = 0; v <= 3; v++) { g.moveTo(0, y(v / 3.3 * 255)); g.lineTo(c.width, y(v / 3.3 * 255)); }
+      g.stroke();
+      g.strokeStyle = "#7be0c3"; g.lineWidth = 3; g.beginPath();
+      shown.forEach((v, i) => g.lineTo(i * c.width / all, y(v)));
+      g.stroke();
+      $("hertz").textContent = s.hertz ? (s.hertz < 1000 ? s.hertz.toFixed(1) + " Hz" : (s.hertz / 1000).toFixed(2) + " kHz") : "none";
+      for (const k of ["low", "high", "mean"]) $(k).textContent = s[k].toFixed(2) + " V";
+      $("width").textContent = (all * s.step_us / 1000).toFixed(1) + " ms";
+    }
+  } catch { $("problem").textContent = "The app does not answer."; }
+  setTimeout(tick, 100);
+}
+$("speed").onchange = e => fetch("speed/" + e.target.value, { method: "POST" });
+tick();
+</script>
