@@ -1,6 +1,6 @@
 services:
   unoq-dsp:
-    image: ghcr.io/embeddedandroid/unoq-dsp:0.2.0
+    image: ghcr.io/embeddedandroid/unoq-dsp:0.2.0@sha256:0bd97e3f39154867bfa67c53ab72b89decd1cec77ac3e4fd71e459c16779616a
     # Not privileged, but whoever can load firmware for the DSP can read all memory. README, "Permissions", has the reason for each line
     user: "0"
     cap_drop: [ALL]

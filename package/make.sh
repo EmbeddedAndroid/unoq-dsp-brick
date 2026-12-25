@@ -15,6 +15,7 @@ d=$(mktemp -d); trap 'rm -r "$d"' EXIT
 p=$d/$n
 mkdir -p "$p/bricks/dsp/$v/$b" "$p/bricks/dsp/$v/docs" "$p/apps"
 cp -r $b/dsp "$p/bricks/dsp/$v/$b/"
+sed -i "s/^\( *image: [^@]*\)@.*/\1/" "$p/bricks/dsp/$v/$b/dsp/brick_compose.yaml"  # without the digest: an image from a file has none
 cp LICENSE "$p/bricks/dsp/$v/"
 cp docs/API.md "$p/bricks/dsp/$v/docs/"
 cp -r examples "$p/bricks/dsp/$v/"
